@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173465"><meta name="description" content="See the SATHRYX Christmas Crib and Quiz combined leaderboard.">
+  <title>Christmas Leaderboard | SATHRYX</title>
+  <link rel="icon" type="image/webp" href="{{ url_for('static', filename='images/sathryx-logo.webp') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="leaderboard-body" data-user-id="{{ user_id }}">
+  <main class="leaderboard-page">
+    <header class="leaderboard-topbar"><a href="/dashboard">← Dashboard</a><a class="leaderboard-brand" href="/dashboard"><img src="{{ url_for('static', filename='images/sathryx-logo.webp') }}" alt="" width="40" height="40"> SATHRYX Christmas</a><span class="leaderboard-account">✦ {{ name }}</span></header>
+    <section class="leaderboard-hero"><span class="crib-heading-kicker">EVERY SPARK COUNTS</span><h1>Christmas <em>Champions</em></h1><p>Crib creativity and quiz knowledge, together in one festive score.</p><div class="leaderboard-score-rule"><span>Crib design <b>50%</b></span><i></i><span>Quiz knowledge <b>50%</b></span></div></section>
+    <section id="myLeaderboardCard" class="my-leaderboard-card" hidden></section>
+    <p id="leaderboardStatus" class="leaderboard-status" role="status" aria-live="polite">Gathering the Christmas stars…</p>
+    <section id="leaderboardPodium" class="leaderboard-podium" aria-label="Top three participants"></section>
+    <section class="leaderboard-table-card"><div class="leaderboard-table-heading"><div><span class="crib-heading-kicker">THE FESTIVE HONOUR ROLL</span><h2>All-around leaders</h2></div><span>Combined score · /100</span></div>
+      <div class="leaderboard-table-scroll"><table><thead><tr><th>Rank</th><th>Christmas maker</th><th>Crib</th><th>Quiz</th><th>Combined</th></tr></thead><tbody id="leaderboardRows"></tbody></table></div>
+      <p class="leaderboard-footnote">Combined score is the average of Crib design (/100) and Quiz (/30 scaled to /100). A place appears after both sections are completed.</p>
+    </section>
+    <footer class="leaderboard-footer">Made with ♥ for a bright Christmas <span>✦</span><a href="https://sathryx.vercel.app" target="_blank" rel="noopener noreferrer">Official SATHRYX website ↗</a></footer>
+  </main>
+  <script src="{{ url_for('static', filename='js/leaderboard.js') }}" defer></script><script src="{{ url_for('static', filename='js/winter-cursor.js') }}" defer></script>
+</body>
+</html>

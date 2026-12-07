@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#173465">
+  <title>{{ event_name }} · SATHRYX Christmas</title>
+  <link rel="icon" type="image/webp" href="{{ url_for('static', filename='images/sathryx-logo.webp') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="event-locked-body">
+  <main class="event-locked-card">
+    <a class="event-locked-brand" href="/dashboard"><img src="{{ url_for('static', filename='images/sathryx-logo.webp') }}" alt="" width="44" height="44"> SATHRYX CHRISTMAS</a>
+    <div class="event-locked-icon" aria-hidden="true">{% if closed %}✨{% else %}🔒{% endif %}</div>
+    <p class="crib-heading-kicker">CHRISTMAS CHALLENGE · 8–23 DEC 2026</p>
+    <h1>{{ event_name }}{% if closed %} has ended{% else %} is on its way{% endif %}</h1>
+    {% if closed %}
+      <p>This year's challenge has now closed. Thank you for celebrating with SATHRYX.</p>
+    {% else %}
+      <p>This event opens <strong data-open-date></strong>. Come back then to join the celebration.</p>
+      <div id="eventOpenCountdown" class="event-open-countdown" data-open-at="{{ open_at }}"></div>
+    {% endif %}
+    <div class="event-locked-actions"><a href="/dashboard">Back to dashboard</a><a href="https://sathryx.vercel.app" target="_blank" rel="noopener noreferrer">Official SATHRYX website ↗</a></div>
+  </main>
+  <script src="{{ url_for('static', filename='js/event-locked.js') }}" defer></script><script src="{{ url_for('static', filename='js/winter-cursor.js') }}" defer></script>
+</body>
+</html>

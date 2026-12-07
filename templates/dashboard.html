@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7549d8">
+  <meta name="description" content="Explore the SATHRYX Christmas experience.">
+  <title>Your Christmas Dashboard | SATHRYX</title>
+  <link rel="icon" type="image/webp" href="{{ url_for('static', filename='images/sathryx-logo.webp') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="dashboard-body">
+  <main class="dashboard-page">
+    <div id="dashboardSnow" class="dashboard-snow" aria-hidden="true"></div>
+    <div class="dashboard-glow dashboard-glow-one" aria-hidden="true"></div>
+    <div class="dashboard-glow dashboard-glow-two" aria-hidden="true"></div>
+    <div class="dashboard-sparkles" aria-hidden="true">✦ <span>✧</span> ✦ <span>✧</span></div>
+
+    <header class="dashboard-topbar">
+      <a class="dashboard-brand" href="/dashboard" aria-label="SATHRYX dashboard">
+        <img src="{{ url_for('static', filename='images/sathryx-logo.webp') }}" alt="" width="48" height="48">
+        <span>SATHRYX<span>.</span></span>
+      </a>
+      <div class="dashboard-account">
+        <span class="dashboard-avatar" aria-label="Your initial">{{ initial }}</span>
+        <span class="dashboard-account-name">{{ name }}</span>
+        <button id="dashboardLogout" class="dashboard-logout" type="button">Log out</button>
+      </div>
+    </header>
+
+    <section class="dashboard-main" aria-labelledby="dashboardTitle">
+      <div class="dashboard-intro">
+        <p class="dashboard-kicker"><span>✦</span> THE SATHRYX CHRISTMAS EXPERIENCE <span>✦</span></p>
+        <h1 id="dashboardTitle">Welcome, <span>{{ name }}!</span></h1>
+        <p class="dashboard-holiday">Advance Happy <em>Christmas!</em></p>
+        <p class="dashboard-description">A little wonder, a lot of joy, and something special waiting for you.</p>
+      </div>
+
+      <div class="dashboard-section-heading">
+        <span class="heading-sparkle" aria-hidden="true">✧</span>
+        <h2>Explore SATHRYX Christmas</h2>
+        <p>Choose where your Christmas adventure begins.</p>
+      </div>
+
+      <div class="dashboard-cards">
+        <a class="dashboard-card card-kudil{% if not event_state.crib_open %} is-locked{% endif %}" href="{% if event_state.crib_open %}/crib{% else %}#dashboardTimeline{% endif %}"{% if not event_state.crib_open %} aria-disabled="true" tabindex="-1"{% endif %}>
+          <span class="card-icon" aria-hidden="true">{% if event_state.crib_open %}✨{% else %}🔒{% endif %}</span>
+          <span class="card-label">Christmas Crib <small>(Kudil)</small></span>
+          <span class="card-description">{% if event_state.crib_open %}Create your own glowing Nativity scene.{% else %}{% if event_state.closed %}This year's challenge has closed.{% else %}Opens 8 December 2026.{% endif %}{% endif %}</span>
+          <span class="card-action">{% if event_state.crib_open %}Explore{% else %}See event dates{% endif %} <span aria-hidden="true">{% if event_state.crib_open %}↗{% else %}✦{% endif %}</span></span>
+        </a>
+        <a class="dashboard-card card-quiz{% if not event_state.quiz_open %} is-locked{% endif %}" href="{% if event_state.quiz_open %}/quiz{% else %}#dashboardTimeline{% endif %}"{% if not event_state.quiz_open %} aria-disabled="true" tabindex="-1"{% endif %}>
+          <span class="card-icon" aria-hidden="true">{% if event_state.quiz_open %}🎁{% else %}🔒{% endif %}</span>
+          <span class="card-label">Quiz Section</span>
+          <span class="card-description">{% if event_state.quiz_open %}Take on a festive challenge and test your cheer.{% else %}{% if event_state.closed %}This year's challenge has closed.{% else %}Unlocks 13 December 2026.{% endif %}{% endif %}</span>
+          <span class="card-action">{% if event_state.quiz_open %}Play the quiz{% else %}See event dates{% endif %} <span aria-hidden="true">{% if event_state.quiz_open %}↗{% else %}✦{% endif %}</span></span>
+        </a>
+        <a class="dashboard-card card-leaderboard" href="/leaderboard">
+          <span class="card-icon" aria-hidden="true">🏆</span>
+          <span class="card-label">Leaderboard</span>
+          <span class="card-description">See how your Christmas adventure is shining.</span>
+          <span class="card-action">See leaders <span aria-hidden="true">↗</span></span>
+        </a>
+        <a class="dashboard-card card-rewards" href="/rewards">
+          <span class="card-icon card-gift-art" aria-hidden="true"><img src="{{ url_for('static', filename='images/ornate-christmas-gift.png') }}" alt=""></span>
+          <span class="card-label">Christmas Gifts</span>
+          <span class="card-description">Complete the Crib and Quiz to unlock your personal gifts.</span>
+          <span class="card-action">Open your gifts <span aria-hidden="true">↗</span></span>
+        </a>
+      </div>
+      <section class="dashboard-story-panel">
+        <div><p class="dashboard-kicker">THE HEART OF CHRISTMAS</p><h2>A story of hope, <em>kindness and joy.</em></h2><p>Christians celebrate the birth of Jesus and the hope, peace and generosity at the heart of the Nativity. However you celebrate, may this season bring time to care for one another and make bright memories.</p></div>
+        <div class="dashboard-countdown"><span>UNTIL CHRISTMAS</span><strong data-countdown>Counting down…</strong><a href="#dashboardTimeline">Follow the timeline ↓</a></div>
+      </section>
+      <section class="dashboard-official-link" aria-label="About SATHRYX">
+        <img src="{{ url_for('static', filename='images/sathryx-logo.webp') }}" alt="" width="56" height="56">
+        <div><span>SATHRYX · LEARN · CREATE · GROW</span><p>Websites, design, AI and practical technical learning for people, local businesses and communities.</p></div>
+        <a href="https://sathryx.vercel.app" target="_blank" rel="noopener noreferrer">Official website <b>sathryx.vercel.app</b> ↗</a>
+      </section>
+      <section id="dashboardTimeline" class="dashboard-timeline-section" data-christmas-timeline>
+        <div class="timeline-heading"><p class="dashboard-kicker">8–25 DECEMBER 2026 · ASIA/KOLKATA</p><h2>Christmas challenge <em>timeline.</em></h2><p class="timeline-countdown" data-countdown></p></div>
+        <ol class="christmas-timeline">
+          <li data-event="crib"><span class="timeline-date">DEC 08</span><span class="timeline-icon">✦</span><div><h3>Christmas Crib opens</h3><p>Build your Nativity scene and share your design.</p></div></li>
+          <li data-event="quiz"><span class="timeline-date">DEC 13</span><span class="timeline-icon">❄</span><div><h3>Wonder Quiz unlocks</h3><p>Play the Christmas quiz in English or Tamil.</p></div></li>
+          <li data-event="close"><span class="timeline-date">DEC 23</span><span class="timeline-icon">🎁</span><div><h3>Challenge closes</h3><p>Last day to finish both activities and submit your design.</p></div></li>
+          <li data-event="verification"><span class="timeline-date">DEC 24</span><span class="timeline-icon">✧</span><div><h3>Result verification</h3><p>Entries and scores are carefully reviewed.</p></div></li>
+          <li data-event="results"><span class="timeline-date">DEC 25</span><span class="timeline-icon">🏆</span><div><h3>Results published</h3><p>Certificates will be sent directly to your registered email.</p></div></li>
+        </ol>
+        <p class="timeline-greeting" data-timeline-greeting></p>
+      </section>
+      <section class="santa-wish-section" data-santa-wish>
+        <div class="santa-wish-art">
+          <img class="wish-santa-art" src="{{ url_for('static', filename='images/crib/characters/santa.png') }}" alt="Santa Claus waving with a gift sack" loading="lazy">
+          <img class="wish-tree-art" src="{{ url_for('static', filename='images/crib/characters/christmas-tree.png') }}" alt="A bright Christmas tree with gifts" loading="lazy">
+        </div>
+        <div class="santa-wish-copy"><p class="dashboard-kicker">SANTA'S CHRISTMAS MAILBOX</p><h2>Send a wish into the <em>Christmas night.</em></h2><p>Write a kind wish for yourself, your family or your community. We'll save it with your account name in the Christmas wishes table.</p>
+          <form class="santa-wish-form" data-wish-form>
+            <label for="santaWishText">Your Christmas wish</label>
+            <textarea id="santaWishText" name="wish" maxlength="1000" rows="4" placeholder="Dear Santa, this Christmas I wish…" required></textarea>
+            <div class="wish-form-bottom"><small>Your account name will be included. Please keep wishes kind and private details out.</small><button type="submit">Send to Santa ✨</button></div>
+            <p class="wish-form-status" data-wish-status role="status" aria-live="polite"></p>
+          </form>
+        </div>
+      </section>
+      <p id="dashboardNotice" class="dashboard-notice" role="status" aria-live="polite"></p>
+    </section>
+
+    <footer class="dashboard-footer">Made with <span aria-label="love">♥</span> for a bright Christmas <b>✦</b></footer>
+  </main>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/christmas-timeline.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/santa-wishes.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/winter-cursor.js') }}" defer></script>
+</body>
+</html>

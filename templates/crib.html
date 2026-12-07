@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173465">
+  <meta name="description" content="Create a Christmas Crib scene in the SATHRYX Christmas editor.">
+  <title>Christmas Crib Studio | SATHRYX</title>
+  <link rel="icon" type="image/webp" href="{{ url_for('static', filename='images/sathryx-logo.webp') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="crib-body">
+  <header class="crib-topbar">
+    <a class="crib-brand" href="/dashboard" aria-label="Back to SATHRYX dashboard">
+      <img src="{{ url_for('static', filename='images/sathryx-logo.webp') }}" alt="" width="42" height="42">
+      <span>SATHRYX</span>
+    </a>
+    <div class="crib-heading">
+      <span class="crib-heading-kicker">KUDIL • CHRISTMAS CRIB</span>
+      <h1>Christmas Crib <span>Studio</span></h1>
+    </div>
+    <div class="crib-top-actions">
+      <a class="crib-back" href="/dashboard">← Dashboard</a>
+      <button id="downloadCrib" class="crib-download" type="button">↓ Download</button>
+      <button id="shareCrib" class="crib-share" type="button" hidden>↗ Share</button>
+      <a id="whatsappShare" class="crib-whatsapp" href="#" target="_blank" rel="noopener" hidden>WhatsApp</a>
+      <button id="reviewCribResult" class="crib-share" type="button" hidden>✦ View result</button>
+      <button id="saveCrib" class="crib-save" type="button">Save design &amp; reveal score</button>
+    </div>
+  </header>
+
+  <main id="cribEditor" class="crib-editor" data-user-id="{{ user_id }}">
+    <aside class="crib-panel crib-assets" aria-label="Scene assets">
+      <div class="crib-panel-title">
+        <span class="crib-panel-icon">✦</span>
+        <div><h2>Your scene</h2><p>Choose a setting or add a character</p></div>
+      </div>
+      <div class="crib-tabs" role="tablist" aria-label="Asset type">
+        <button class="crib-tab active" type="button" role="tab" aria-selected="true" data-asset-tab="backgrounds">Backgrounds</button>
+        <button class="crib-tab" type="button" role="tab" aria-selected="false" data-asset-tab="characters">Characters</button>
+      </div>
+      <button id="addAllCharacters" class="add-all-characters" type="button" hidden>✧ Add all characters</button>
+      <div id="cribPalette" class="crib-palette"></div>
+      <p class="crib-tip"><span>✋</span> Drag a character on the scene to move it. Tap one to edit it.</p>
+    </aside>
+
+    <section class="crib-workspace" aria-label="Christmas Crib canvas">
+      <div class="crib-canvas-toolbar">
+        <div><span class="canvas-live-dot"></span><span id="canvasModeLabel">Choose a background</span></div>
+        <div class="canvas-toolbar-actions">
+          <button id="clearCrib" class="toolbar-quiet" type="button">Reset scene</button>
+        </div>
+      </div>
+      <div class="crib-stage-frame">
+        <div id="cribStage" class="crib-stage" role="application" aria-label="Draggable Christmas Crib scene">
+          <div id="cribSceneLayer" class="crib-scene-layer"></div>
+          <div id="cribStringLights" class="crib-string-lights" aria-hidden="true"></div>
+          <div class="crib-disco-beams" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div id="cribSnow" class="crib-stage-snow" aria-hidden="true"></div>
+          <div class="crib-stage-caption" aria-hidden="true">A little scene made with love ✨</div>
+        </div>
+      </div>
+      <div class="crib-canvas-footer"><span>✦ Your finished scene is saved securely</span><span>Designed by {{ name }}</span><a href="https://sathryx.vercel.app" target="_blank" rel="noopener noreferrer">Official SATHRYX site ↗</a></div>
+      <p id="cribNotice" class="crib-notice" role="status" aria-live="polite"></p>
+      <p id="integrationStatus" class="integration-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <aside class="crib-panel crib-controls" aria-label="Scene controls">
+      <div class="crib-panel-title">
+        <span class="crib-panel-icon tools-icon">✧</span>
+        <div><h2>Scene controls</h2><p>Make the crib your own</p></div>
+      </div>
+
+      <section class="crib-control-group" aria-labelledby="selectedTitle">
+        <div class="control-section-heading"><h3 id="selectedTitle">Selected character</h3><span class="selection-glint">✦</span></div>
+        <p id="selectedName" class="selected-name">Choose a character to begin</p>
+        <label class="size-control" for="itemSize">
+          <span>Character size</span><output id="itemSizeValue">—</output>
+          <input id="itemSize" type="range" min="4" max="48" step="1" value="22" disabled>
+        </label>
+        <div class="quick-size-control" aria-label="Quick character size controls">
+          <button type="button" data-size-step="-4" disabled aria-label="Make character smaller">− Smaller</button>
+          <button type="button" data-size-step="4" disabled aria-label="Make character larger">+ Larger</button>
+        </div>
+        <div class="position-control">
+          <span>Move character</span>
+          <div class="nudge-grid" aria-label="Move selected character">
+            <span></span><button type="button" data-nudge="up" aria-label="Move up" disabled>↑</button><span></span>
+            <button type="button" data-nudge="left" aria-label="Move left" disabled>←</button>
+            <span class="nudge-center">✦</span>
+            <button type="button" data-nudge="right" aria-label="Move right" disabled>→</button>
+            <span></span><button type="button" data-nudge="down" aria-label="Move down" disabled>↓</button><span></span>
+          </div>
+        </div>
+        <div class="layer-control">
+          <button type="button" id="sendBackward" disabled>Send back</button>
+          <button type="button" id="bringForward" disabled>Bring forward</button>
+        </div>
+        <button type="button" id="removeCharacter" class="remove-character" disabled>Remove selected character</button>
+        <button type="button" id="duplicateCharacter" class="duplicate-character" disabled>✦ Duplicate character</button>
+      </section>
+
+      <section class="crib-control-group lights-group" aria-labelledby="lightsTitle">
+        <div class="control-section-heading"><h3 id="lightsTitle">Magic &amp; lights</h3><span class="selection-glint">✧</span></div>
+        <button class="crib-toggle is-on" type="button" data-effect="lights" aria-pressed="true">
+          <span class="toggle-icon">💡</span><span><b>Fairy lights</b><small>Warm glow around your scene</small></span><i class="toggle-track"></i>
+        </button>
+        <button class="crib-toggle" type="button" data-effect="disco" aria-pressed="false">
+          <span class="toggle-icon">🌈</span><span><b>Disco sparkle</b><small>Colorful moving light beams</small></span><i class="toggle-track"></i>
+        </button>
+        <button class="crib-toggle is-on" type="button" data-effect="snow" aria-pressed="true">
+          <span class="toggle-icon">❄️</span><span><b>Soft snowfall</b><small>Gentle snow in the scene</small></span><i class="toggle-track"></i>
+        </button>
+        <button class="crib-toggle" type="button" data-effect="sound" aria-pressed="false">
+          <span class="toggle-icon">🔔</span><span><b>Bell sound effects</b><small>A soft chime when you add art</small></span><i class="toggle-track"></i>
+        </button>
+      </section>
+      <p class="crib-controls-note">Tip: add a few characters, then drag them into place. Use the arrows for small adjustments.</p>
+    </aside>
+  </main>
+
+  <dialog id="cribResult" class="crib-result-dialog" aria-labelledby="cribResultTitle">
+    <div class="result-glow" aria-hidden="true"></div>
+    <button id="closeCribResult" class="result-close" type="button" aria-label="Close results">×</button>
+    <div class="result-confetti" aria-hidden="true">✦　✧　❄　✦</div>
+    <span class="crib-heading-kicker">YOUR CHRISTMAS CRIB REVIEW</span>
+    <h2 id="cribResultTitle">Your scene is a little masterpiece</h2>
+    <div class="crib-result-score"><strong id="cribResultScore">—</strong><span>out of 100</span></div>
+    <p id="cribResultFeedback" class="crib-result-feedback"></p>
+    <div id="cribScoreCategories" class="crib-score-categories"></div>
+    <div class="crib-feedback-columns">
+      <section><h3>✨ What shines</h3><ul id="cribStrengths"></ul></section>
+      <section><h3>🌱 Ideas to grow</h3><ul id="cribImprovements"></ul></section>
+    </div>
+    <p id="cribResultStatus" class="crib-result-status"></p>
+    <a class="leaderboard-result-link" href="/leaderboard">See the combined leaderboard ↗</a>
+  </dialog>
+
+  <script src="{{ url_for('static', filename='js/crib.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/winter-cursor.js') }}" defer></script>
+</body>
+</html>

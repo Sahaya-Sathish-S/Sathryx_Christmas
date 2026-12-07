@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7549d8">
+  <meta name="description" content="Play the SATHRYX Christmas quiz: a joyful Nativity and Christmas trivia adventure.">
+  <title>Christmas Quiz | SATHRYX</title>
+  <link rel="icon" type="image/webp" href="{{ url_for('static', filename='images/sathryx-logo.webp') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="quiz-body">
+  <main class="quiz-page">
+    <div id="quizSnow" class="quiz-snow" aria-hidden="true"></div>
+    <header class="quiz-topbar">
+      <a class="quiz-back" href="/dashboard">← <span id="quizDashboardLink">Dashboard</span></a>
+      <a class="quiz-brand" href="/dashboard"><img src="{{ url_for('static', filename='images/sathryx-logo.webp') }}" alt="" width="36" height="36"><span>SATHRYX Christmas</span></a>
+      <div class="quiz-account"><span class="quiz-avatar">{{ initial }}</span><span>{{ name }}</span></div>
+    </header>
+    <aside id="quizIntegrityWarning" class="quiz-integrity-warning" role="alert" hidden></aside>
+
+    <section id="quizWelcome" class="quiz-screen quiz-welcome" aria-labelledby="quizTitle">
+      <div class="quiz-halo" aria-hidden="true"></div>
+      <div class="quiz-holy-family" aria-label="Mary, Joseph and the infant Jesus">
+        <img class="quiz-mary" src="{{ url_for('static', filename='images/crib/characters/virgin-mary.png') }}" alt="Mary in a blue mantle">
+        <img class="quiz-infant" src="{{ url_for('static', filename='images/crib/characters/infant-jesus.png') }}" alt="The infant Jesus in the manger">
+        <img class="quiz-joseph" src="{{ url_for('static', filename='images/crib/characters/saint-joseph.png') }}" alt="Saint Joseph holding a lantern">
+        <span class="quiz-star" aria-hidden="true">✦</span>
+      </div>
+      <p id="quizWelcomeKicker" class="quiz-kicker">✦ A LITTLE CHRISTMAS ADVENTURE ✦</p>
+      <h1 id="quizTitle">The <em>Christmas</em><br>Wonder Quiz</h1>
+      <p id="quizLead" class="quiz-lead">Gather a little Christmas knowledge, follow the Nativity story, and see how many merry moments you can collect.</p>
+      <div class="quiz-pills"><span id="pillRounds">🎄 3 playful rounds</span><span id="pillTimer">⏱ 45 seconds each</span><span id="pillStars">✨ Up to 30 stars</span></div>
+      <div class="quiz-language" role="group" aria-label="Quiz language"><span id="languageLabel">Choose your language</span><button id="languageEnglish" type="button" aria-pressed="true">English</button><button id="languageTamil" type="button" aria-pressed="false">தமிழ்</button></div>
+      <button id="quizStart" class="quiz-primary" type="button">Begin the adventure <span>↗</span></button>
+      <p id="quizStartStatus" class="quiz-start-status" role="status" aria-live="polite"></p>
+      <p id="quizIntegrityNote" class="quiz-smallprint">Focus changes are counted as warnings. Screenshots and external AI tools cannot be reliably detected by a website; please play fairly.</p>
+    </section>
+
+    <section id="quizGame" class="quiz-screen quiz-game" aria-live="polite" hidden>
+      <div class="quiz-game-top">
+        <div><span id="quizRoundLabel" class="quiz-round-label">ROUND 1 · WARM-UP</span><p id="quizRoundSubtitle">Let’s start with a few merry ones.</p></div>
+        <div class="quiz-score-chip">✦ <span id="quizScore">0</span><small>stars</small></div>
+      </div>
+      <div class="quiz-progress-row"><span id="quizProgressText">Question 1 of 15</span><span id="quizDifficulty" class="quiz-difficulty">EASY · 1 STAR</span></div>
+      <div class="quiz-progress-track"><span id="quizProgressBar"></span></div>
+      <div class="quiz-timer-row"><span id="quizTimeLabel">Time to answer</span><span class="quiz-timer"><b id="quizTimer">45</b><small id="quizSecondsLabel">sec</small></span></div>
+      <div class="quiz-timer-track"><span id="quizTimerBar"></span></div>
+      <article id="quizQuestionCard" class="quiz-question-card">
+        <span id="quizQuestionNumber" class="quiz-question-number">01</span>
+        <h2 id="quizQuestion"></h2>
+        <div id="quizAnswers" class="quiz-answers"></div>
+        <div id="quizFeedback" class="quiz-feedback" hidden></div>
+        <button id="quizContinue" class="quiz-primary quiz-continue" type="button" hidden>Continue <span>→</span></button>
+      </article>
+      <p id="quizGameNote" class="quiz-game-note">Take your best guess — the fun fact comes with every answer.</p>
+    </section>
+
+    <section id="quizStory" class="quiz-screen quiz-story" aria-labelledby="storyTitle" hidden>
+      <div class="story-photo-wrap"><img id="storyPhoto" src="" alt=""><span class="story-photo-glow" aria-hidden="true"></span></div>
+      <div class="story-copy">
+        <span id="storyEyebrow" class="quiz-kicker">A MOMENT TO BREATHE</span>
+        <h2 id="storyTitle">A little Christmas story</h2>
+        <p id="storyText"></p>
+        <div id="storyRoundScore" class="story-round-score"></div>
+        <button id="storyContinue" class="quiz-primary" type="button">Continue the journey <span>→</span></button>
+      </div>
+    </section>
+
+    <section id="quizResult" class="quiz-screen quiz-result" aria-labelledby="resultTitle" hidden>
+      <div class="result-confetti" aria-hidden="true">✦　❄　✧　✦　❄</div>
+      <span id="resultCrown" class="result-crown" aria-hidden="true">🏆</span>
+      <p id="resultKicker" class="quiz-kicker">YOUR CHRISTMAS ADVENTURE</p>
+      <h2 id="resultTitle">Merry memories made!</h2>
+      <p id="resultMessage" class="result-message"></p>
+      <div class="result-score"><strong id="resultScore">0</strong><span id="resultOutOf"> / 30 stars</span></div>
+      <div id="resultRounds" class="result-rounds"></div>
+      <p id="quizSaveStatus" class="quiz-save-status" role="status" aria-live="polite"></p>
+      <section id="quizReviewSection" class="quiz-review-section" aria-labelledby="quizReviewTitle"><h3 id="quizReviewTitle">Little lessons to take with you</h3><p id="quizReviewLead">Here are the answers to revisit — every new fact is a win.</p><div id="quizReviewList" class="quiz-review-list"></div></section>
+      <div class="result-actions"><button id="quizReplay" class="quiz-primary" type="button">Play again <span>↻</span></button><a id="quizResultDashboard" class="quiz-secondary" href="/dashboard">Back to dashboard</a></div>
+    </section>
+    <footer class="quiz-footer">Made with <span>♥</span> for a bright Christmas <b>✦</b><a href="https://sathryx.vercel.app" target="_blank" rel="noopener noreferrer">Official SATHRYX website ↗</a></footer>
+  </main>
+  <script src="{{ url_for('static', filename='js/quiz.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/winter-cursor.js') }}" defer></script>
+</body>
+</html>
