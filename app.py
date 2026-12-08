@@ -189,6 +189,10 @@ def google_drive_oauth_configured():
 
 
 def save_drive_tokens(tokens):
+    # A server refresh token is the durable credential in production. Access
+    # tokens are short-lived, and Vercel's function filesystem is not persistent.
+    if os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN"):
+        return
     DRIVE_TOKEN_PATH.parent.mkdir(parents=True, exist_ok=True)
     DRIVE_TOKEN_PATH.write_text(json.dumps(tokens), encoding="utf-8")
 
@@ -876,6 +880,9 @@ def google_drive_status():
         except (OSError, ValueError):
             pass
     owner = os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com").lower()
+    if not email and os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN"):
+        email = owner
+        scopes = DRIVE_FILE_SCOPE
     return jsonify({
         "ok": True,
         "configured": google_drive_oauth_configured(),

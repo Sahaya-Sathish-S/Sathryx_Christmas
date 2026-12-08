@@ -523,7 +523,13 @@
         headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
         body: JSON.stringify({ image_data: imageData }),
       });
-      const data = await response.json();
+      const responseText = await response.text();
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch (_) {
+        throw new Error(`The server returned an unexpected page (HTTP ${response.status}). Check the Vercel Function logs for /api/crib/save, then try again.`);
+      }
       if (!response.ok || !data.ok) {
         if (data.submitted) {
           saveButton.disabled = true; saveButton.textContent = "Design already submitted";
