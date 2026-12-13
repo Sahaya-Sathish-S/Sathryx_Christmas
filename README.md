@@ -22,6 +22,7 @@ If an administrator deletes a Crib row from `public.crib_submissions`, the updat
    FLASK_DEBUG=false
    GEMINI_API_KEY=<your-Gemini-API-key>
    GEMINI_MODEL=gemini-3.6-flash
+   GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite
    GOOGLE_DRIVE_CLIENT_ID=<Google-OAuth-client-ID>
    GOOGLE_DRIVE_CLIENT_SECRET=<Google-OAuth-client-secret>
    GOOGLE_DRIVE_REFRESH_TOKEN=<server-only-offline-refresh-token>
