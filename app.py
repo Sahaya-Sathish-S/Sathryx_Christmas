@@ -952,10 +952,12 @@ def save_crib_submission():
         if not claim.get("allowed"):
             return jsonify({"ok": False, "submitted": claim.get("reason") == "submitted", "message": "Your Christmas Crib has already been submitted. Open the result to review your score and feedback." if claim.get("reason") == "submitted" else "Your Crib is already being saved. Please wait a moment."}), 409
     except RuntimeError as error:
+        app.logger.warning("Crib submission status/claim failed: %s", error)
         return jsonify({"ok": False, "message": f"Submission storage is not ready. Run supabase/leaderboard.sql. Details: {error}"}), 503
     try:
         scores = evaluate_crib_image(image_bytes)
     except RuntimeError as error:
+        app.logger.warning("Crib Gemini scoring failed: %s", error)
         try: activity_rpc("release_activity", "crib")
         except RuntimeError: app.logger.exception("Could not release Crib submission claim after scoring failure")
         return jsonify({"ok": False, "message": f"The score could not be prepared, so your Crib was not submitted. {error}"}), 503
@@ -963,6 +965,7 @@ def save_crib_submission():
     try:
         drive_file = upload_crib_image(image_bytes, session.get("name") or "Christmas-Crib")
     except RuntimeError as error:
+        app.logger.warning("Crib Google Drive upload failed: %s", error)
         try: activity_rpc("release_activity", "crib")
         except RuntimeError: app.logger.exception("Could not release Crib submission claim")
         return jsonify({"ok": False, "message": str(error)}), 503
