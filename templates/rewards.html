@@ -7,10 +7,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body class="rewards-body" data-user-id="{{ user_id }}" data-display-name="{{ name }}">
+<body class="rewards-body" data-user-id="{{ user_id }}" data-display-name="{{ name }}" data-rewards-open="{{ 'true' if rewards_open else 'false' }}" data-rewards-open-at="{{ rewards_open_at }}">
   <main class="rewards-page">
     <header class="rewards-topbar"><a href="/dashboard">← Dashboard</a><a href="/dashboard" class="rewards-brand"><img src="{{ url_for('static', filename='images/sathryx-logo.webp') }}" alt="" width="42" height="42"> SATHRYX Christmas</a><span>Welcome, {{ name }}</span></header>
-    <section class="rewards-hero"><div class="rewards-kicker">A FREE LITTLE THANK-YOU</div><div class="rewards-hero-gift" aria-hidden="true"><img src="{{ url_for('static', filename='images/ornate-christmas-gift.png') }}" alt=""></div><h1>Your Christmas gifts <em>are waiting.</em></h1><p>Complete both the Christmas Crib and the Wonder Quiz to open four special gifts. No purchase, fees or paid tools required.</p><div id="rewardsProgress" class="rewards-progress" role="status" aria-live="polite">Checking your adventure…</div></section>
+    <section class="rewards-hero"><div class="rewards-kicker">A FREE LITTLE THANK-YOU</div><div class="rewards-hero-gift" aria-hidden="true"><img src="{{ url_for('static', filename='images/ornate-christmas-gift.png') }}" alt=""></div><h1>{% if rewards_open %}Your Christmas gifts <em>are waiting.</em>{% else %}A Christmas surprise <em>is on its way.</em>{% endif %}</h1><p>{% if rewards_open %}Complete both the Christmas Crib and the Wonder Quiz to open four special gifts. No purchase, fees or paid tools required.{% else %}Your gifts will be unwrapped on December 25. Come back then to discover what is waiting for you.{% endif %}</p><div id="rewardsProgress" class="rewards-progress" role="status" aria-live="polite">{% if rewards_open %}Checking your adventure…{% else %}The gifts open in…{% endif %}</div></section>
+    {% if rewards_open %}
     <section class="gift-opening-panel">
       <div class="gift-row" id="giftRow">
         <article class="gift-card" data-gift-card="0"><span class="gift-box"><img src="{{ url_for('static', filename='images/ornate-christmas-gift.png') }}" alt=""></span><small>GIFT 01</small><h2>Your certificate</h2><p>A personalized keepsake with your combined score.</p><a href="/rewards/certificate.svg" download hidden>Download again</a></article>
@@ -22,6 +23,7 @@
       <button id="openNextGift" class="open-next-gift" type="button" disabled>Checking your gifts… <span>✦</span></button>
       <p class="gift-action-note">Each gift downloads to your device when you open it. Save the file from your browser's download panel.</p>
     </section>
+    {% endif %}
     <p class="rewards-kindness-note">Keep creating, learning and sharing kindness. These gifts celebrate your effort; your score does not measure your worth or your faith.</p>
     <p class="rewards-official-link"><a href="https://sathryx.vercel.app" target="_blank" rel="noopener noreferrer">Explore the official SATHRYX website · sathryx.vercel.app ↗</a></p>
   </main>

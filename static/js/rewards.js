@@ -4,6 +4,20 @@
   const cards = [...document.querySelectorAll('[data-gift-card]')];
   let nextIndex = 0;
   const labels = ['Open your certificate + download', 'Reveal your SATHRYX symbol + download', 'Get your free AI tool kit + download', 'Open your Christmas photo + download', 'Unwrap your bonus greeting pack + download'];
+  if (document.body.dataset.rewardsOpen !== 'true') {
+    const opensAt = new Date(document.body.dataset.rewardsOpenAt);
+    const tick = () => {
+      const remaining = Math.max(0, opensAt.getTime() - Date.now());
+      if (!remaining) { window.location.reload(); return; }
+      const days = Math.floor(remaining / 86400000);
+      const hours = Math.floor((remaining % 86400000) / 3600000);
+      const minutes = Math.floor((remaining % 3600000) / 60000);
+      const seconds = Math.floor((remaining % 60000) / 1000);
+      progress.textContent = `${days} days · ${hours} hours · ${minutes} minutes · ${seconds} seconds`;
+    };
+    tick(); window.setInterval(tick, 1000);
+    return;
+  }
   async function load() {
     try {
       const response = await fetch('/api/rewards/status'); const data = await response.json();

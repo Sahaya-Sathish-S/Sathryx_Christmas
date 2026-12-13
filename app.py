@@ -43,6 +43,7 @@ CHRISTMAS_QUIZ_OPENS = datetime(2026, 12, 13, tzinfo=CHRISTMAS_TZ)
 CHRISTMAS_CHALLENGE_CLOSES = datetime(2026, 12, 24, tzinfo=CHRISTMAS_TZ)
 CHRISTMAS_RESULTS_VERIFY = datetime(2026, 12, 24, tzinfo=CHRISTMAS_TZ)
 CHRISTMAS_RESULTS_PUBLISH = datetime(2026, 12, 25, tzinfo=CHRISTMAS_TZ)
+CHRISTMAS_REWARDS_OPEN = datetime(2026, 12, 25, tzinfo=CHRISTMAS_TZ)
 
 
 def christmas_event_state():
@@ -454,13 +455,15 @@ def leaderboard_page():
 def rewards_page():
     if "user_id" not in session:
         return redirect(url_for("home"))
-    return render_template("rewards.html", name=session.get("name") or "Guest", user_id=session["user_id"])
+    return render_template("rewards.html", name=session.get("name") or "Guest", user_id=session["user_id"], rewards_open=datetime.now(CHRISTMAS_TZ) >= CHRISTMAS_REWARDS_OPEN, rewards_open_at=CHRISTMAS_REWARDS_OPEN.isoformat())
 
 
 @app.get("/api/rewards/status")
 def rewards_status():
     if "user_id" not in session:
         return jsonify({"ok": False, "message": "Please log in first."}), 401
+    if datetime.now(CHRISTMAS_TZ) < CHRISTMAS_REWARDS_OPEN:
+        return jsonify({"ok": True, "locked": True, "opens_at": CHRISTMAS_REWARDS_OPEN.isoformat()})
     try:
         query = f"leaderboard_entries?select=display_name,crib_submitted,crib_score,quiz_submitted,quiz_score,total_score&user_id=eq.{quote(session['user_id'])}&limit=1"
         rows = supabase_data_request(query)
@@ -484,6 +487,8 @@ def reward_sathryx_symbol():
 def reward_svg_download(kind):
     if "user_id" not in session:
         return redirect(url_for("home"))
+    if datetime.now(CHRISTMAS_TZ) < CHRISTMAS_REWARDS_OPEN:
+        return "Christmas gifts open on December 25, 2026.", 403
     try:
         rows = supabase_data_request(f"leaderboard_entries?select=display_name,crib_submitted,crib_score,quiz_submitted,quiz_score,total_score&user_id=eq.{quote(session['user_id'])}&limit=1")
     except RuntimeError as error:
@@ -506,6 +511,8 @@ def reward_svg_download(kind):
 def reward_ai_toolkit():
     if "user_id" not in session:
         return redirect(url_for("home"))
+    if datetime.now(CHRISTMAS_TZ) < CHRISTMAS_REWARDS_OPEN:
+        return "Christmas gifts open on December 25, 2026.", 403
     try:
         rows = supabase_data_request(f"leaderboard_entries?select=crib_submitted,crib_score,quiz_submitted,quiz_score&user_id=eq.{quote(session['user_id'])}&limit=1")
     except RuntimeError as error:
@@ -527,6 +534,8 @@ def reward_ai_toolkit():
 def reward_christmas_photo():
     if "user_id" not in session:
         return redirect(url_for("home"))
+    if datetime.now(CHRISTMAS_TZ) < CHRISTMAS_REWARDS_OPEN:
+        return "Christmas gifts open on December 25, 2026.", 403
     try:
         rows = supabase_data_request(f"leaderboard_entries?select=crib_submitted,crib_score,quiz_submitted,quiz_score&user_id=eq.{quote(session['user_id'])}&limit=1")
     except RuntimeError as error:
@@ -541,6 +550,8 @@ def reward_christmas_photo():
 def reward_christmas_greetings():
     if "user_id" not in session:
         return redirect(url_for("home"))
+    if datetime.now(CHRISTMAS_TZ) < CHRISTMAS_REWARDS_OPEN:
+        return "Christmas gifts open on December 25, 2026.", 403
     try:
         rows = supabase_data_request(f"leaderboard_entries?select=crib_submitted,crib_score,quiz_submitted,quiz_score&user_id=eq.{quote(session['user_id'])}&limit=1")
     except RuntimeError as error:
