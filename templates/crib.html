@@ -28,7 +28,7 @@
       <button id="shareCrib" class="crib-share" type="button" hidden>↗ Share</button>
       <a id="whatsappShare" class="crib-whatsapp" href="#" target="_blank" rel="noopener" hidden>WhatsApp</a>
       <button id="reviewCribResult" class="crib-share" type="button" hidden>✦ View result</button>
-      <button id="saveCrib" class="crib-save" type="button">Save design &amp; reveal score</button>
+      <button id="saveCrib" class="crib-save" type="button" disabled>Checking saved status…</button>
     </div>
   </header>
 
@@ -139,7 +139,7 @@
     <a class="leaderboard-result-link" href="/leaderboard">See the combined leaderboard ↗</a>
   </dialog>
 
-  <script src="{{ url_for('static', filename='js/crib.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/crib.js') }}?v=20261213a" defer></script>
   <script src="{{ url_for('static', filename='js/winter-cursor.js') }}" defer></script>
 </body>
 </html>

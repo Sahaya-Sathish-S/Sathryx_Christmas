@@ -13,6 +13,7 @@
   const whatsappButton = document.getElementById("whatsappShare");
   const integrationStatus = document.getElementById("integrationStatus");
   const resultDialog = document.getElementById("cribResult");
+  let submissionLocked = false;
   const assetRoot = "/static/images/crib";
   const backgrounds = [
     { name: "Aurora Forest", src: `${assetRoot}/backgrounds/aurora-forest.jpg` },
@@ -221,9 +222,14 @@
     resultDialog.showModal();
   }
   async function loadCribStatus() {
+    saveButton.disabled = true;
+    saveButton.textContent = "Checking saved status…";
+    integrationStatus.textContent = "Checking Supabase for a Crib already saved to this account…";
     try {
-      const response = await fetch("/api/crib/status"); const data = await response.json();
-      if (response.ok && data.submitted) {
+      const response = await fetch("/api/crib/status", { cache: "no-store" }); const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.message || "Could not check your saved Crib status.");
+      if (data.submitted) {
+        submissionLocked = true;
         saveButton.disabled = true; saveButton.textContent = "Design already submitted";
         integrationStatus.textContent = "Your one Crib submission is complete. Your result is ready to review.";
         if (data.submission) {
@@ -232,8 +238,18 @@
           whatsappButton.href = `https://wa.me/?text=${encodeURIComponent(`My Christmas Crib design ✨ ${lastSubmission.drive_url}`)}`;
           document.getElementById("reviewCribResult").hidden = false;
         }
+      } else {
+        submissionLocked = false;
+        saveButton.disabled = false;
+        saveButton.textContent = "Save design & reveal score";
+        integrationStatus.textContent = "No Crib submission was found for this account. You can save your design.";
       }
-    } catch { /* Status is rechecked by the save endpoint before any upload. */ }
+    } catch (error) {
+      submissionLocked = true;
+      saveButton.disabled = true;
+      saveButton.textContent = "Could not verify saved status";
+      integrationStatus.textContent = `${error.message || "Could not check Supabase."} Refresh this page to try again.`;
+    }
   }
 
   function renderPalette(tab = currentTab) {
@@ -532,6 +548,7 @@
       }
       if (!response.ok || !data.ok) {
         if (data.submitted) {
+          submissionLocked = true;
           saveButton.disabled = true; saveButton.textContent = "Design already submitted";
           if (data.submission) {
             lastSubmission = data.submission;
@@ -543,6 +560,7 @@
         throw new Error(data.message || "The design could not be saved.");
       }
       lastSubmission = data.submission;
+      submissionLocked = true;
       shareButton.hidden = false;
       whatsappButton.hidden = false;
       whatsappButton.href = `https://wa.me/?text=${encodeURIComponent(`My Christmas Crib design ✨ ${lastSubmission.drive_url}`)}`;
@@ -557,7 +575,7 @@
       showNotice(error.message || "The design could not be saved. Your local draft is still here.", true);
     } finally {
       downloadButton.disabled = false;
-      if (!lastSubmission) {
+      if (!lastSubmission && !submissionLocked) {
         saveButton.disabled = false;
         saveButton.textContent = "Save design & reveal score";
       }
