@@ -967,6 +967,11 @@ def save_crib_submission():
     }
     try:
         supabase_data_request("crib_submissions", "POST", json.dumps(submission).encode("utf-8"))
+        saved_rows = supabase_data_request(
+            f"crib_submissions?select=id&id=eq.{quote(submission_id)}&limit=1"
+        )
+        if not saved_rows:
+            raise RuntimeError("Supabase accepted the save request but the Crib row could not be found afterward. Check that this deployment's SUPABASE_URL points to the project where you are viewing the database.")
         activity_rpc("finish_activity", "crib", submission["total_score"], submission_id)
     except RuntimeError as error:
         app.logger.exception("Supabase could not record a saved Crib image")
