@@ -591,7 +591,7 @@ def reconcile_deleted_crib(user_id):
     # Preserve that record as the account's one submission instead of clearing
     # it and allowing another save.
     leaderboard_rows = supabase_data_request(
-        f"leaderboard_entries?select=display_name,crib_submitted,crib_score,crib_result_id,updated_at&user_id=eq.{encoded_id}&limit=1"
+        f"leaderboard_entries?select=display_name,crib_submitted,crib_in_progress,crib_score,crib_result_id,updated_at&user_id=eq.{encoded_id}&limit=1"
     )
     leaderboard = leaderboard_rows[0] if leaderboard_rows else {}
     if leaderboard.get("crib_submitted") or leaderboard.get("crib_score") is not None or leaderboard.get("crib_result_id"):
@@ -604,6 +604,16 @@ def reconcile_deleted_crib(user_id):
             "created_at": leaderboard.get("updated_at"),
             "stored_in": "leaderboard_entries",
         }
+    if leaderboard.get("crib_in_progress"):
+        started_at = leaderboard.get("updated_at")
+        try:
+            started = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError):
+            started = datetime.now(timezone.utc)
+        if datetime.now(timezone.utc) - started > timedelta(minutes=5):
+            activity_rpc("release_activity", "crib")
+            return None
+        return {"in_progress": True, "updated_at": started_at}
     return None
 
 
@@ -615,7 +625,7 @@ def crib_status():
         submission = reconcile_deleted_crib(session["user_id"])
         project_url = os.environ.get("SUPABASE_URL", "")
         project_ref = (urlsplit(project_url).hostname or "").split(".")[0]
-        return jsonify({"ok": True, "submitted": bool(submission), "score": (submission or {}).get("total_score"), "submission": submission, "database_project": project_ref})
+        return jsonify({"ok": True, "submitted": bool(submission and not submission.get("in_progress")), "in_progress": bool(submission and submission.get("in_progress")), "score": (submission or {}).get("total_score"), "submission": submission, "database_project": project_ref})
     except RuntimeError as error:
         return jsonify({"ok": False, "message": str(error)}), 503
 
@@ -946,11 +956,14 @@ def save_crib_submission():
     try:
         existing = reconcile_deleted_crib(session["user_id"])
         if existing:
+            if existing.get("in_progress"):
+                return jsonify({"ok": False, "in_progress": True, "message": "A Crib save is already in progress for this account. Wait a few minutes, then refresh the page to check its status."}), 409
             return jsonify({"ok": False, "submitted": True, "submission": existing, "message": "Your Christmas Crib has already been submitted. Open the result to review your score and feedback."}), 409
         claim = activity_rpc("claim_activity", "crib")
         if not isinstance(claim, dict): claim = claim[0] if claim else {}
         if not claim.get("allowed"):
-            return jsonify({"ok": False, "submitted": claim.get("reason") == "submitted", "message": "Your Christmas Crib has already been submitted. Open the result to review your score and feedback." if claim.get("reason") == "submitted" else "Your Crib is already being saved. Please wait a moment."}), 409
+            is_submitted = claim.get("reason") == "submitted"
+            return jsonify({"ok": False, "submitted": is_submitted, "in_progress": not is_submitted, "message": "Your Christmas Crib has already been submitted. Open the result to review your score and feedback." if is_submitted else "Your Crib is already being saved. Please wait a moment."}), 409
     except RuntimeError as error:
         app.logger.warning("Crib submission status/claim failed: %s", error)
         return jsonify({"ok": False, "message": f"Submission storage is not ready. Run supabase/leaderboard.sql. Details: {error}"}), 503

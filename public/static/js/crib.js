@@ -241,6 +241,11 @@
           whatsappButton.href = `https://wa.me/?text=${encodeURIComponent(`My Christmas Crib design ✨ ${lastSubmission.drive_url}`)}`;
           document.getElementById("reviewCribResult").hidden = false;
         }
+      } else if (data.in_progress) {
+        submissionLocked = true;
+        saveButton.disabled = true;
+        saveButton.textContent = "Crib save in progress…";
+        integrationStatus.textContent = "A save is already running for this account. Wait a few minutes and refresh to check the result.";
       } else {
         submissionLocked = false;
         saveButton.disabled = false;
@@ -550,6 +555,12 @@
         throw new Error(`The server returned an unexpected page (HTTP ${response.status}). Check the Vercel Function logs for /api/crib/save, then try again.`);
       }
       if (!response.ok || !data.ok) {
+        if (data.in_progress) {
+          submissionLocked = true;
+          saveButton.disabled = true;
+          saveButton.textContent = "Crib save in progress…";
+          integrationStatus.textContent = data.message || "A Crib save is already in progress. Refresh in a few minutes to check.";
+        }
         if (data.submitted) {
           submissionLocked = true;
           saveButton.disabled = true; saveButton.textContent = "Design already submitted";
