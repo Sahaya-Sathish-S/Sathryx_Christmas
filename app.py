@@ -16,7 +16,7 @@ import ssl
 import threading
 import zipfile
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, quote
+from urllib.parse import urlencode, quote, urlsplit
 from urllib.request import Request, urlopen
 
 from dotenv import load_dotenv
@@ -71,6 +71,10 @@ def supabase_data_request(endpoint, method="GET", data=None):
     if not project_url or not secret_key:
         raise RuntimeError("Add SUPABASE_SECRET_KEY to .env and run supabase/crib_submissions.sql first.")
     headers = {"apikey": secret_key, "Accept": "application/json"}
+    # New sb_secret keys authenticate through apikey alone. Legacy service_role
+    # JWTs also need Authorization so PostgREST runs requests as service_role.
+    if secret_key.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {secret_key}"
     if data is not None:
         headers["Content-Type"] = "application/json"
         if method == "POST":
@@ -573,7 +577,7 @@ def activity_rpc(function, activity, score=None, result_id=None):
 
 
 def reconcile_deleted_crib(user_id):
-    """Allow a removed Crib record to clear its cached leaderboard submission flag."""
+    """Treat a Crib row or its saved leaderboard result as a completed submission."""
     encoded_id = quote(user_id)
     submissions = supabase_data_request(
         f"crib_submissions?select=id,display_name,drive_url,drive_file_id,total_score,scores,feedback,created_at&user_id=eq.{encoded_id}&order=created_at.asc&limit=1"
@@ -582,12 +586,24 @@ def reconcile_deleted_crib(user_id):
         submission = submissions[0]
         activity_rpc("finish_activity", "crib", submission.get("total_score"), submission.get("id"))
         return submission
-    supabase_data_request(
-        f"leaderboard_entries?user_id=eq.{encoded_id}&crib_submitted=eq.true",
-        "PATCH",
-        json.dumps({"crib_submitted": False, "crib_in_progress": False, "crib_score": None,
-                    "crib_result_id": None, "updated_at": datetime.now(timezone.utc).isoformat()}).encode("utf-8"),
+    # The leaderboard can still contain the saved Crib response if the detailed
+    # submission row is missing or an older deployment wrote only the summary.
+    # Preserve that record as the account's one submission instead of clearing
+    # it and allowing another save.
+    leaderboard_rows = supabase_data_request(
+        f"leaderboard_entries?select=display_name,crib_submitted,crib_score,crib_result_id,updated_at&user_id=eq.{encoded_id}&limit=1"
     )
+    leaderboard = leaderboard_rows[0] if leaderboard_rows else {}
+    if leaderboard.get("crib_submitted") or leaderboard.get("crib_score") is not None or leaderboard.get("crib_result_id"):
+        return {
+            "id": leaderboard.get("crib_result_id"),
+            "display_name": leaderboard.get("display_name") or "Christmas creator",
+            "total_score": leaderboard.get("crib_score"),
+            "scores": {},
+            "feedback": "Your Crib result is saved in the account leaderboard.",
+            "created_at": leaderboard.get("updated_at"),
+            "stored_in": "leaderboard_entries",
+        }
     return None
 
 
@@ -597,7 +613,9 @@ def crib_status():
         return jsonify({"ok": False, "message": "Please log in first."}), 401
     try:
         submission = reconcile_deleted_crib(session["user_id"])
-        return jsonify({"ok": True, "submitted": bool(submission), "score": (submission or {}).get("total_score"), "submission": submission})
+        project_url = os.environ.get("SUPABASE_URL", "")
+        project_ref = (urlsplit(project_url).hostname or "").split(".")[0]
+        return jsonify({"ok": True, "submitted": bool(submission), "score": (submission or {}).get("total_score"), "submission": submission, "database_project": project_ref})
     except RuntimeError as error:
         return jsonify({"ok": False, "message": str(error)}), 503
 
@@ -949,7 +967,9 @@ def save_crib_submission():
         except RuntimeError: app.logger.exception("Could not release Crib submission claim")
         return jsonify({"ok": False, "message": str(error)}), 503
 
-    message = "Your Christmas Crib is saved and scored."
+    project_url = os.environ.get("SUPABASE_URL", "")
+    project_ref = (urlsplit(project_url).hostname or "").split(".")[0]
+    message = f"Your Christmas Crib is saved in Supabase project {project_ref} and scored."
     if not drive_file["link_sharing_enabled"]:
         message += " Google Drive's sharing policy did not allow a public link; update access in Drive before sharing."
 
@@ -987,6 +1007,7 @@ def save_crib_submission():
         "ok": True,
         "message": message,
         "submission": {
+            "database_project": project_ref,
             "id": submission_id,
             "name": submission["display_name"],
             "drive_url": drive_file["url"],

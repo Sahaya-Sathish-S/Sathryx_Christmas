@@ -231,7 +231,10 @@
       if (data.submitted) {
         submissionLocked = true;
         saveButton.disabled = true; saveButton.textContent = "Design already submitted";
-        integrationStatus.textContent = "Your one Crib submission is complete. Your result is ready to review.";
+        const savedLocation = data.submission?.stored_in === "leaderboard_entries"
+          ? "The account leaderboard has the saved Crib result, though its detailed submission row is missing."
+          : "Your detailed Crib submission is saved.";
+        integrationStatus.textContent = `${savedLocation} Supabase project: ${data.database_project || "configured for this site"}.`;
         if (data.submission) {
           lastSubmission = data.submission;
           shareButton.hidden = false; whatsappButton.hidden = false;
@@ -242,7 +245,7 @@
         submissionLocked = false;
         saveButton.disabled = false;
         saveButton.textContent = "Save design & reveal score";
-        integrationStatus.textContent = "No Crib submission was found for this account. You can save your design.";
+        integrationStatus.textContent = `No Crib submission was found for this account in Supabase project ${data.database_project || "configured for this site"}. You can save your design.`;
       }
     } catch (error) {
       submissionLocked = true;
