@@ -309,6 +309,8 @@ def evaluate_crib_image(image_bytes):
         raise RuntimeError(message) from error
     except URLError as error:
         raise RuntimeError("Could not reach Gemini. Check your network connection.") from error
+    except TimeoutError as error:
+        raise RuntimeError("Gemini took too long to score this image. Your Crib was not submitted; please try again in a moment.") from error
     parts = response.get("candidates", [{}])[0].get("content", {}).get("parts", [])
     text = "".join(part.get("text", "") for part in parts)
     try:
