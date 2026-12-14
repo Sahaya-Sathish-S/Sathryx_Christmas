@@ -23,11 +23,6 @@ If an administrator deletes a Crib row from `public.crib_submissions`, the updat
    GEMINI_API_KEY=<your-Gemini-API-key>
    GEMINI_MODEL=gemini-3.6-flash
    GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite
-   GOOGLE_DRIVE_CLIENT_ID=<Google-OAuth-client-ID>
-   GOOGLE_DRIVE_CLIENT_SECRET=<Google-OAuth-client-secret>
-   GOOGLE_DRIVE_REFRESH_TOKEN=<server-only-offline-refresh-token>
-   GOOGLE_DRIVE_OWNER_EMAIL=sathryx@gmail.com
-   GOOGLE_DRIVE_REDIRECT_URI=http://127.0.0.1:5000/google/drive/callback
    ```
 
    Keep `.env` private and out of source control. For an HTTPS deployment set `COOKIE_SECURE=true` and configure the same variables in the hosting provider's secret/environment settings.
@@ -41,19 +36,15 @@ If an administrator deletes a Crib row from `public.crib_submissions`, the updat
 
    Open http://127.0.0.1:5000. New registrations store the email/password in Supabase Auth; the display name is Auth user metadata and is also copied into `public.profiles`. The password is never written to the profile table. The app stores only the signed-in user's ID, name, and email in Flask's signed session cookie.
 
-## Google Drive saves and Gemini scoring
+## Crib scoring
 
-1. In Google Cloud Console, select a project, enable the **Google Drive API**, and configure the OAuth consent screen. If the app is in Testing mode, add `sathryx@gmail.com` as a test user.
-2. Create an OAuth client ID for a **Web application**. For local authorization add `http://127.0.0.1:5000/google/drive/callback`; for hosted authorization use `https://<your-domain>/google/drive/callback` and set the matching `GOOGLE_DRIVE_REDIRECT_URI`. Copy the client ID and secret into `.env` as `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
-3. Create a Gemini API key in Google AI Studio and add it as `GEMINI_API_KEY` in `.env`. The Flask server sends the scene image to Gemini; the key is never included in browser code.
-4. Authorize `sathryx@gmail.com` once using the site's `/google/drive/connect` OAuth setup endpoint in a trusted admin session, then copy the returned offline refresh token from `.google_drive_token.json` into the host's secret setting `GOOGLE_DRIVE_REFRESH_TOKEN`. Never commit or expose this token. The production app uses the server credential automatically, so visitors do not see a Drive connection control.
-5. Arrange a scene and click **Save design & reveal score**. The editor exports a JPEG, uploads it to the `SATHRYX Christmas Cribs` Drive folder, evaluates it with Gemini, and saves private feedback with the score. A polished review shows category marks, strengths, and improvement suggestions. Each account can submit one Crib. **Download**, **Share**, and **WhatsApp** controls are available after a successful save. Mobile browsers can use the native share sheet for apps such as Instagram.
+Crib images are evaluated in memory by Gemini. Only the resulting score, rubric breakdown, and feedback are stored in Supabase; the image is not uploaded to external file storage or another file-storage service.
 
 ## Completion email notifications
 
 Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_FROM_EMAIL` as server secrets. For Gmail, use an app password from a Google account with two-step verification; do not use the account's normal password. `SUBMISSION_NOTIFY_EMAIL` defaults to `sathryx@gmail.com`. On successful Crib and Quiz completion the app emails the owner a score summary (the Crib notice includes its Drive link); after both are complete it sends a combined-score notice. Missing or unavailable SMTP settings are logged and do not undo a saved result. Email is sent by the server only; credentials never reach the browser.
 
-The app gives each uploaded image **Anyone with the link – Viewer** access so the Drive link can be opened from social media. Do not use this flow for private designs. If the Google OAuth app remains in Testing mode, Google may expire its refresh token after seven days; see [Google's web-server OAuth guidance](https://developers.google.com/identity/protocols/oauth2/web-server). Google Drive stores the image files; Supabase stores the names, score details, and Drive links.
+The app gives each uploaded image **Anyone with the link – Viewer** access so the Drive link can be opened from social media. Do not use this flow for private designs. If the Google OAuth app remains in Testing mode, Google may expire its refresh token after seven days; see [Google's web-server OAuth guidance](https://developers.google.com/identity/protocols/oauth2/web-server). external file storage stores the image files; Supabase stores the names, score details, and Drive links.
 
 Gemini scores originality, Nativity knowledge, devotional theme, visual composition, and craft/detail, each out of 20. This is an AI-guided visual rubric, not a judgment of a creator's faith. The combined leaderboard averages Crib score (/100) with Quiz score scaled from /30 to /100; a public rank appears only after both activities have a valid score. The current signed-in user is highlighted.
 
@@ -81,7 +72,7 @@ order by started_at desc;
 For the Crib scores:
 
 ```sql
-select display_name, total_score, scores, drive_url, created_at
+select display_name, total_score, scores, created_at
 from public.crib_submissions
 order by created_at desc
 limit 50;
@@ -106,7 +97,7 @@ Delete the backup later only after you have verified it is no longer needed. `us
 - Desktop and mobile Christmas background images.
 - Responsive styling and login/registration modal.
 - Personalized `/dashboard` route for signed-in users; signed-out visitors stay on the home route.
-- Responsive `/crib` editor with five supplied Nativity backgrounds, draggable characters, size/layer controls, effects, download, Google Drive sharing, Gemini feedback, and one submission per account.
+- Responsive `/crib` editor with five supplied Nativity backgrounds, draggable characters, size/layer controls, effects, download, Gemini scoring and feedback, and one submission per account.
 - English/Tamil `/quiz` with server-graded questions, weighted scores, a 45-second timer, focus-change warnings, story breaks, learning review, and Supabase attempt records. Browser controls can count focus loss and discourage copying; they cannot reliably detect operating-system screenshots or external AI use, so the quiz is not a secure proctoring system.
 - `/leaderboard` combines completed Crib and quiz scores, sorts by total out of 100, and highlights the signed-in user's row.
 - The 2026 challenge schedule uses Asia/Kolkata time: Christmas Crib opens Dec 8, the Quiz opens Dec 13, entries close after Dec 23, results are verified Dec 24, and results publish Dec 25. Pages show a live days/hours/minutes/seconds countdown to Christmas. The server enforces the activity dates, including direct page and API requests.
@@ -132,14 +123,7 @@ Delete the backup later only after you have verified it is no longer needed. `us
    Copy-Item -Path .\static\* -Destination .\public\static -Recurse -Force
    ```
 
-3. In **Project → Settings → Environment Variables**, add the server values from `.env.example` for Production (and Preview if you need preview deployments): `SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `COOKIE_SECURE=true`, `FLASK_DEBUG=false`, Gemini key/model, Google Drive OAuth ID/secret/refresh token/owner/redirect URI, and SMTP settings. Use Vercel's **Sensitive** option for secrets. Do not upload `.env` or `.google_drive_token.json` to Git.
-4. Set `GOOGLE_DRIVE_REDIRECT_URI` to `https://<your-vercel-domain>/google/drive/callback`, add that URI in Google Cloud's OAuth client, and update Supabase **Authentication → URL Configuration** with the deployed Site URL and allowed redirect URL(s).
 5. Deploy. Vercel's Python runtime supports Flask and detects the root `app.py`; `.python-version` selects Python 3.13. Use the generated HTTPS domain for cookie-secure sessions. See [Vercel's Flask deployment guide](https://vercel.com/kb/guide/ship-a-flask-app-on-vercel) for the current import and deployment flow.
-6. After deployment, sign in using the configured Google Drive owner account and open `/api/drive/status`. Confirm `configured: true`, `connected: true`, and `credential_source: "vercel_environment"`. Then open `/api/drive/health` while signed in as that owner. A successful response confirms that the refresh token can be exchanged and the Drive API is reachable. The health endpoint does not expose credentials.
-7. If `/api/drive/health` reports `invalid_grant`, create a fresh offline refresh token using the same OAuth client ID, client secret, owner Google account, and `drive.file` scope. Ensure the OAuth consent screen is Published/Production rather than Testing for long-term use; Google's OAuth documentation notes that refresh tokens for an external app left in Testing can expire after seven days. Update `GOOGLE_DRIVE_REFRESH_TOKEN` in Vercel and redeploy. If the error is `invalid_client`, verify the client ID and secret belong to the same OAuth client as the refresh token. If the error is `insufficientPermissions`, re-authorize with `https://www.googleapis.com/auth/drive.file`.
-
-Vercel uses ephemeral function storage. This app now prioritizes `GOOGLE_DRIVE_REFRESH_TOKEN` from Vercel Environment Variables over any local token file. Do not rely on `.google_drive_token.json` or `users.db` surviving a deployment. Never commit `.env` or token files.
-
 ## Intro behavior
 
 The two supplied videos are alternate aspect-ratio versions of the same Nativity scene: landscape for desktop and portrait for mobile. Both are silent.
@@ -147,4 +131,4 @@ The two supplied videos are alternate aspect-ratio versions of the same Nativity
 
 ## Public legal pages
 
-The website includes public pages at `/privacy` and `/terms`. Before publishing the OAuth consent screen, review the Privacy Policy against the exact data practices and providers enabled in your deployment. The policy currently describes Supabase Auth and application records, Google Drive link-accessible Crib images, Gemini image evaluation, session cookies, leaderboard visibility, wishes, and the support contact. If your deployment changes any of these practices, update the policy before continuing to collect information.
+The website includes public pages at `/privacy` and `/terms`. Before publishing the OAuth consent screen, review the Privacy Policy against the exact data practices and providers enabled in your deployment. The policy currently describes Supabase Auth and application records, Gemini image evaluation, session cookies, leaderboard visibility, wishes, and the support contact. If your deployment changes any of these practices, update the policy before continuing to collect information.

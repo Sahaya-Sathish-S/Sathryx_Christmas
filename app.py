@@ -31,8 +31,6 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("COOKIE_SECURE", "false").lower() == "true"
 app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
-DRIVE_TOKEN_PATH = Path(os.environ.get("GOOGLE_DRIVE_TOKEN_PATH", BASE_DIR / ".google_drive_token.json"))
-DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 QUIZ_CORRECT_ANSWERS = [1, 1, 2, 2, 1, 1, 0, 1, 2, 2, 2, 1, 2, 2, 2]
 QUIZ_POINTS = [1] * 5 + [2] * 5 + [3] * 5
 # India uses a fixed UTC+05:30 offset, so this remains reliable even on
@@ -147,9 +145,9 @@ def _notify_completed_competition(user_id, display_name):
         result = rows[0] if rows else {}
         if result.get("crib_submitted") and result.get("quiz_submitted") and result.get("crib_score") is not None and result.get("quiz_score") is not None:
             crib_rows = supabase_data_request(
-                f"crib_submissions?select=drive_url&id=eq.{quote(str(result.get('crib_result_id') or ''))}&limit=1"
+                f"crib_submissions?select=id&id=eq.{quote(str(result.get('crib_result_id') or ''))}&limit=1"
             ) if result.get("crib_result_id") else []
-            crib_link = f"\nCrib image: {crib_rows[0].get('drive_url')}" if crib_rows else ""
+            crib_link = ""
             queue_submission_notification(
                 "Christmas Competition completed", display_name, f"{result['total_score']}/100",
                 f"Crib score: {result['crib_score']}/100\nQuiz score: {result['quiz_score']}/30{crib_link}",
@@ -218,110 +216,6 @@ def google_json_request(url, method="GET", data=None, access_token=None, content
         app.logger.exception("Network error contacting Google")
         raise RuntimeError("Could not reach Google. Check the Vercel function network and try again.") from error
 
-
-def google_drive_oauth_configured():
-    return bool(os.environ.get("GOOGLE_DRIVE_CLIENT_ID", "").strip() and os.environ.get("GOOGLE_DRIVE_CLIENT_SECRET", "").strip())
-
-
-def save_drive_tokens(tokens):
-    # A server refresh token is the durable credential in production. Access
-    # tokens are short-lived, and Vercel's function filesystem is not persistent.
-    if os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN"):
-        return
-    DRIVE_TOKEN_PATH.parent.mkdir(parents=True, exist_ok=True)
-    DRIVE_TOKEN_PATH.write_text(json.dumps(tokens), encoding="utf-8")
-
-
-def get_google_drive_token():
-    # On Vercel, environment variables are the authoritative durable secret.
-    # Always prefer them over a possibly stale file bundled with an old deploy.
-    env_refresh_token = os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN", "").strip()
-    if env_refresh_token:
-        tokens = {
-            "refresh_token": env_refresh_token,
-            "scope": DRIVE_FILE_SCOPE,
-            "email": os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com").strip(),
-        }
-    else:
-        tokens = {}
-        if DRIVE_TOKEN_PATH.is_file():
-            try:
-                tokens = json.loads(DRIVE_TOKEN_PATH.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as error:
-                raise RuntimeError("The saved Google Drive connection is unreadable. Configure GOOGLE_DRIVE_REFRESH_TOKEN in Vercel.") from error
-    if not tokens:
-        raise RuntimeError("Google Drive storage is not configured. Add GOOGLE_DRIVE_REFRESH_TOKEN to Vercel Environment Variables.")
-    if not os.environ.get("GOOGLE_DRIVE_CLIENT_ID") or not os.environ.get("GOOGLE_DRIVE_CLIENT_SECRET"):
-        raise RuntimeError("Google Drive OAuth is incomplete. Add GOOGLE_DRIVE_CLIENT_ID and GOOGLE_DRIVE_CLIENT_SECRET to Vercel.")
-    if tokens.get("email", "").strip().lower() != os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com").strip().lower():
-        raise RuntimeError("The configured Google account does not match GOOGLE_DRIVE_OWNER_EMAIL.")
-    if DRIVE_FILE_SCOPE not in tokens.get("scope", "").split():
-        raise RuntimeError("Google Drive credentials need the drive.file scope. Re-authorize the server account with Drive file access.")
-    if tokens.get("access_token") and tokens.get("expires_at", 0) > time.time() + 60:
-        return tokens["access_token"]
-    refresh_token = tokens.get("refresh_token")
-    if not refresh_token:
-        raise RuntimeError("Google Drive needs a server refresh token. Set GOOGLE_DRIVE_REFRESH_TOKEN.")
-    response = google_json_request(
-        "https://oauth2.googleapis.com/token", "POST",
-        urlencode({
-            "client_id": os.environ.get("GOOGLE_DRIVE_CLIENT_ID", ""),
-            "client_secret": os.environ.get("GOOGLE_DRIVE_CLIENT_SECRET", ""),
-            "refresh_token": refresh_token,
-            "grant_type": "refresh_token",
-        }).encode("utf-8"), content_type="application/x-www-form-urlencoded",
-    )
-    access_token = response.get("access_token")
-    if not access_token:
-        raise RuntimeError("Google OAuth did not return an access token. Check the refresh token and OAuth client ID/secret in Vercel.")
-    tokens.update(response)
-    tokens["refresh_token"] = refresh_token
-    tokens["expires_at"] = time.time() + int(response.get("expires_in", 3600))
-    save_drive_tokens(tokens)
-    return access_token
-
-
-def drive_api_request(path, method="GET", data=None, content_type="application/json", query="", upload=False):
-    token = get_google_drive_token()
-    base = "https://www.googleapis.com/upload/drive/v3/" if upload else "https://www.googleapis.com/drive/v3/"
-    url = f"{base}{path}{'?' + query if query else ''}"
-    return google_json_request(url, method, data, token, content_type)
-
-
-def upload_crib_image(image_bytes, display_name):
-    # Store everything submitted by the Crib editor in one named Drive folder.
-    folder_query = quote("name = 'SATHRYX Christmas Cribs' and mimeType = 'application/vnd.google-apps.folder' and trashed = false")
-    folders = drive_api_request("files", query=f"q={folder_query}&fields=files(id,name)&pageSize=10")
-    folder_id = (folders.get("files") or [{}])[0].get("id")
-    if not folder_id:
-        folder = drive_api_request("files", "POST", json.dumps({
-            "name": "SATHRYX Christmas Cribs",
-            "mimeType": "application/vnd.google-apps.folder",
-        }).encode("utf-8"), query="fields=id,name")
-        folder_id = folder["id"]
-
-    clean_name = re.sub(r"[^A-Za-z0-9_-]+", "-", display_name).strip("-")[:48] or "Christmas-Crib"
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    metadata = json.dumps({"name": f"{clean_name}-Christmas-Crib-{stamp}.jpg", "mimeType": "image/jpeg", "parents": [folder_id]}).encode("utf-8")
-    boundary = f"sathryx-{secrets.token_hex(16)}"
-    body = (
-        f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".encode("ascii")
-        + metadata + f"\r\n--{boundary}\r\nContent-Type: image/jpeg\r\n\r\n".encode("ascii")
-        + image_bytes + f"\r\n--{boundary}--\r\n".encode("ascii")
-    )
-    uploaded = drive_api_request(
-        "files", "POST", body, f"multipart/related; boundary={boundary}",
-        "uploadType=multipart&fields=id,name,webViewLink", upload=True,
-    )
-    file_id = uploaded["id"]
-    # Public read access is necessary for the requested Drive and social share links.
-    try:
-        drive_api_request(f"files/{quote(file_id)}/permissions", "POST", json.dumps({"type": "anyone", "role": "reader"}).encode("utf-8"), query="fields=id")
-        link_sharing_enabled = True
-    except RuntimeError:
-        # Keep the image and score even when a managed Google account blocks public-link sharing.
-        link_sharing_enabled = False
-    return {"id": file_id, "name": uploaded.get("name", "Christmas Crib"), "url": uploaded.get("webViewLink") or f"https://drive.google.com/file/d/{file_id}/view", "link_sharing_enabled": link_sharing_enabled}
 
 
 def evaluate_crib_image(image_bytes):
@@ -682,7 +576,7 @@ def reconcile_deleted_crib(user_id):
     """Treat a Crib row or its saved leaderboard result as a completed submission."""
     encoded_id = quote(user_id)
     submissions = supabase_data_request(
-        f"crib_submissions?select=id,display_name,drive_url,drive_file_id,total_score,scores,feedback,created_at&user_id=eq.{encoded_id}&order=created_at.asc&limit=1"
+        f"crib_submissions?select=id,display_name,total_score,scores,feedback,created_at&user_id=eq.{encoded_id}&order=created_at.asc&limit=1"
     )
     if submissions:
         submission = submissions[0]
@@ -940,132 +834,17 @@ def finish_quiz_attempt():
         return jsonify({"ok": False, "message": f"Your results are shown, but could not be saved to Supabase: {error}"}), 503
 
 
-@app.get("/google/drive/connect")
-def google_drive_connect():
-    if "user_id" not in session:
-        return redirect(url_for("home"))
-    if not google_drive_oauth_configured():
-        return redirect(url_for("christmas_crib", drive="setup"))
-    state = secrets.token_urlsafe(32)
-    session["google_drive_oauth_state"] = state
-    redirect_uri = os.environ.get("GOOGLE_DRIVE_REDIRECT_URI") or url_for("google_drive_callback", _external=True)
-    query = urlencode({
-        "client_id": os.environ["GOOGLE_DRIVE_CLIENT_ID"],
-        "redirect_uri": redirect_uri,
-        "response_type": "code",
-        "scope": f"openid email {DRIVE_FILE_SCOPE}",
-        "access_type": "offline",
-        "prompt": "consent",
-        "include_granted_scopes": "true",
-        "login_hint": os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com"),
-        "state": state,
-    })
-    return redirect(f"https://accounts.google.com/o/oauth2/v2/auth?{query}")
-
-
-@app.get("/google/drive/callback")
-def google_drive_callback():
-    expected_state = session.pop("google_drive_oauth_state", None)
-    if request.args.get("error"):
-        return redirect(url_for("christmas_crib", drive="denied"))
-    if not expected_state or not secrets.compare_digest(expected_state, request.args.get("state", "")):
-        return redirect(url_for("christmas_crib", drive="state-error"))
-    code = request.args.get("code", "")
-    if not code or not google_drive_oauth_configured():
-        return redirect(url_for("christmas_crib", drive="setup"))
-    redirect_uri = os.environ.get("GOOGLE_DRIVE_REDIRECT_URI") or url_for("google_drive_callback", _external=True)
-    try:
-        tokens = google_json_request(
-            "https://oauth2.googleapis.com/token", "POST",
-            urlencode({
-                "code": code,
-                "client_id": os.environ["GOOGLE_DRIVE_CLIENT_ID"],
-                "client_secret": os.environ["GOOGLE_DRIVE_CLIENT_SECRET"],
-                "redirect_uri": redirect_uri,
-                "grant_type": "authorization_code",
-            }).encode("utf-8"), content_type="application/x-www-form-urlencoded",
-        )
-        # OAuth may omit `scope` when it exactly matches the requested scopes.
-        tokens.setdefault("scope", f"openid email {DRIVE_FILE_SCOPE}")
-        if DRIVE_FILE_SCOPE not in tokens.get("scope", "").split():
-            return redirect(url_for("christmas_crib", drive="scope"))
-        identity = google_json_request("https://www.googleapis.com/oauth2/v2/userinfo", access_token=tokens.get("access_token"))
-        owner = os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com").strip().lower()
-        if identity.get("email", "").strip().lower() != owner or not identity.get("verified_email", False):
-            return redirect(url_for("christmas_crib", drive="wrong-account"))
-        old_refresh = {}
-        if DRIVE_TOKEN_PATH.is_file():
-            try:
-                old_refresh = json.loads(DRIVE_TOKEN_PATH.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                pass
-        tokens["refresh_token"] = tokens.get("refresh_token") or old_refresh.get("refresh_token")
-        tokens["expires_at"] = time.time() + int(tokens.get("expires_in", 3600))
-        tokens["email"] = owner
-        save_drive_tokens(tokens)
-        return redirect(url_for("christmas_crib", drive="connected"))
-    except (RuntimeError, KeyError):
-        app.logger.exception("Google Drive OAuth callback failed")
-        return redirect(url_for("christmas_crib", drive="error"))
-
-
-@app.get("/api/drive/status")
-def google_drive_status():
-    if "user_id" not in session:
-        return jsonify({"ok": False, "message": "Please log in first."}), 401
-    owner = os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com").strip().lower()
-    if os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN", "").strip():
-        email = owner
-        scopes = DRIVE_FILE_SCOPE
-        credential_source = "vercel_environment"
-    else:
-        email = ""
-        scopes = ""
-        credential_source = "local_token_file"
-        if DRIVE_TOKEN_PATH.is_file():
-            try:
-                token_data = json.loads(DRIVE_TOKEN_PATH.read_text(encoding="utf-8"))
-                email = token_data.get("email", "")
-                scopes = token_data.get("scope", "")
-            except (OSError, ValueError):
-                pass
-    return jsonify({
-        "ok": True,
-        "configured": google_drive_oauth_configured() and bool(os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN", "").strip() or email),
-        "connected": bool(email and email.strip().lower() == owner and DRIVE_FILE_SCOPE in scopes.split()),
-        "needs_reconnect": bool(email and email.strip().lower() == owner and DRIVE_FILE_SCOPE not in scopes.split()),
-        "account": email,
-        "owner": owner,
-        "credential_source": credential_source,
-    })
-
-
-@app.get("/api/drive/health")
-def google_drive_health():
-    """Owner-only live check for OAuth refresh and Drive API access on Vercel."""
-    if "user_id" not in session:
-        return jsonify({"ok": False, "message": "Please log in first."}), 401
-    owner = os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com").strip().lower()
-    if session.get("email", "").strip().lower() != owner:
-        return jsonify({"ok": False, "message": "This diagnostic is available only to the configured Drive owner."}), 403
-    try:
-        drive_api_request("files", query="pageSize=1&fields=files(id,name)")
-        return jsonify({"ok": True, "message": "Google OAuth refresh and Google Drive API access are working.", "credential_source": "vercel_environment" if os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN", "").strip() else "local_token_file"})
-    except RuntimeError as error:
-        app.logger.warning("Owner-triggered Google Drive health check failed: %s", error)
-        return jsonify({"ok": False, "message": str(error)}), 503
-
 
 @app.post("/api/crib/save")
 def save_crib_submission():
     if "user_id" not in session:
-        return jsonify({"ok": False, "message": "Please log in to save a Christmas Crib."}), 401
+        return jsonify({"ok": False, "message": "Please log in to submit your Christmas Crib for scoring."}), 401
     if not christmas_event_state()["crib_open"]:
         return jsonify({"ok": False, "locked": True, "message": "The Christmas Crib challenge opens on December 8 and closes on December 23, 2026."}), 403
     if not os.environ.get("SUPABASE_URL") or not os.environ.get("SUPABASE_SECRET_KEY"):
-        return jsonify({"ok": False, "message": "Add SUPABASE_SECRET_KEY to .env and run supabase/crib_submissions.sql before saving designs."}), 503
-    payload = request.get_json(silent=True) or {}
-    data_url = payload.get("image_data", "")
+        return jsonify({"ok": False, "message": "Submission storage is not configured. Add the Supabase server settings."}), 503
+    data = request.get_json(silent=True) or {}
+    data_url = data.get("image")
     prefix = "data:image/jpeg;base64,"
     if not isinstance(data_url, str) or not data_url.startswith(prefix):
         return jsonify({"ok": False, "message": "The scene image could not be prepared. Please try again."}), 400
@@ -1073,22 +852,23 @@ def save_crib_submission():
         image_bytes = base64.b64decode(data_url[len(prefix):], validate=True)
     except (binascii.Error, ValueError):
         return jsonify({"ok": False, "message": "The scene image data is invalid. Please try again."}), 400
-    if not image_bytes.startswith(b"\xff\xd8") or len(image_bytes) > 4 * 1024 * 1024:
+    if not image_bytes.startswith(b"\\xff\\xd8") or len(image_bytes) > 4 * 1024 * 1024:
         return jsonify({"ok": False, "message": "The exported image is too large or is not a JPEG."}), 413
     try:
         existing = reconcile_deleted_crib(session["user_id"])
         if existing:
             if existing.get("in_progress"):
-                return jsonify({"ok": False, "in_progress": True, "message": "A Crib save is already in progress for this account. Wait a few minutes, then refresh the page to check its status."}), 409
+                return jsonify({"ok": False, "in_progress": True, "message": "A Crib scoring process is already running. Wait a few minutes, then refresh the page."}), 409
             return jsonify({"ok": False, "submitted": True, "submission": existing, "message": "Your Christmas Crib has already been submitted. Open the result to review your score and feedback."}), 409
         claim = activity_rpc("claim_activity", "crib")
         if not isinstance(claim, dict): claim = claim[0] if claim else {}
         if not claim.get("allowed"):
             is_submitted = claim.get("reason") == "submitted"
-            return jsonify({"ok": False, "submitted": is_submitted, "in_progress": not is_submitted, "message": "Your Christmas Crib has already been submitted. Open the result to review your score and feedback." if is_submitted else "Your Crib is already being saved. Please wait a moment."}), 409
+            return jsonify({"ok": False, "submitted": is_submitted, "in_progress": not is_submitted, "message": "Your Christmas Crib has already been submitted. Open the result to review your score and feedback." if is_submitted else "Your Crib is already being scored. Please wait a moment."}), 409
     except RuntimeError as error:
         app.logger.warning("Crib submission status/claim failed: %s", error)
         return jsonify({"ok": False, "message": f"Submission storage is not ready. Run supabase/leaderboard.sql. Details: {error}"}), 503
+
     try:
         scores = evaluate_crib_image(image_bytes)
     except RuntimeError as error:
@@ -1097,28 +877,12 @@ def save_crib_submission():
         except RuntimeError: app.logger.exception("Could not release Crib submission claim after scoring failure")
         return jsonify({"ok": False, "message": f"The score could not be prepared, so your Crib was not submitted. {error}"}), 503
 
-    try:
-        drive_file = upload_crib_image(image_bytes, session.get("name") or "Christmas-Crib")
-    except RuntimeError as error:
-        app.logger.warning("Crib Google Drive upload failed: %s", error)
-        try: activity_rpc("release_activity", "crib")
-        except RuntimeError: app.logger.exception("Could not release Crib submission claim")
-        return jsonify({"ok": False, "message": str(error)}), 503
-
-    project_url = os.environ.get("SUPABASE_URL", "")
-    project_ref = (urlsplit(project_url).hostname or "").split(".")[0]
-    message = f"Your Christmas Crib is saved in Supabase project {project_ref} and scored."
-    if not drive_file["link_sharing_enabled"]:
-        message += " Google Drive's sharing policy did not allow a public link; update access in Drive before sharing."
-
     submission_id = str(uuid.uuid4())
     created_at = datetime.now(timezone.utc).isoformat()
     submission = {
         "id": submission_id,
         "user_id": session["user_id"],
         "display_name": session.get("name") or "Guest",
-        "drive_file_id": drive_file["id"],
-        "drive_url": drive_file["url"],
         "total_score": scores["total"],
         "scores": scores,
         "feedback": scores.get("feedback", ""),
@@ -1129,28 +893,24 @@ def save_crib_submission():
             f"crib_submissions?select=id&id=eq.{quote(submission_id)}&limit=1"
         )
         if not saved_rows:
-            raise RuntimeError("Supabase accepted the save request but the Crib row could not be found afterward. Check that this deployment's SUPABASE_URL points to the project where you are viewing the database.")
+            raise RuntimeError("Supabase accepted the score but the Crib result could not be found afterward. Check the configured Supabase project.")
         activity_rpc("finish_activity", "crib", submission["total_score"], submission_id)
     except RuntimeError as error:
-        app.logger.exception("Supabase could not record a saved Crib image")
+        app.logger.exception("Supabase could not record the Crib score")
         try: activity_rpc("release_activity", "crib")
         except RuntimeError: app.logger.exception("Could not release Crib submission claim")
-        return jsonify({"ok": False, "message": f"The image is in Google Drive, but its score could not be added to Supabase: {error}", "drive_url": drive_file["url"]}), 503
+        return jsonify({"ok": False, "message": f"Your score could not be saved to Supabase: {error}"}), 503
     queue_submission_notification(
         "Christmas Crib", submission["display_name"], f"{submission['total_score']}/100",
-        f"Google Drive design: {drive_file['url']}\nOriginality: {scores['originality']}/20\nNativity knowledge: {scores['nativity_knowledge']}/20\nDevotional theme: {scores['devotional_theme']}/20\nComposition: {scores['visual_composition']}/20\nCraft and detail: {scores['craft_and_detail']}/20",
+        f"Originality: {scores['originality']}/20\\nNativity knowledge: {scores['nativity_knowledge']}/20\\nDevotional theme: {scores['devotional_theme']}/20\\nComposition: {scores['visual_composition']}/20\\nCraft and detail: {scores['craft_and_detail']}/20",
     )
     notify_completed_competition(session["user_id"], submission["display_name"])
     return jsonify({
         "ok": True,
-        "message": message,
+        "message": "Your Christmas Crib has been scored and your result is saved to your account.",
         "submission": {
-            "database_project": project_ref,
             "id": submission_id,
             "name": submission["display_name"],
-            "drive_url": drive_file["url"],
-            "drive_file_id": drive_file["id"],
-            "link_sharing_enabled": drive_file["link_sharing_enabled"],
             "total_score": scores["total"],
             "scores": scores,
             "feedback": submission["feedback"],
@@ -1159,7 +919,6 @@ def save_crib_submission():
             "created_at": created_at,
         },
     })
-
 
 @app.get("/api/me")
 def me():

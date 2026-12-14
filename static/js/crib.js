@@ -218,7 +218,7 @@
     });
     fillList(document.getElementById("cribStrengths"), scores.strengths || submission.strengths, "Your scene brings the Nativity story to life.");
     fillList(document.getElementById("cribImprovements"), scores.improvements || submission.improvements, "Try adjusting spacing and scale to make the story focal point stand out.");
-    document.getElementById("cribResultStatus").textContent = submission.drive_url ? "Your picture is saved and ready to download or share." : "Your score is saved to your account.";
+    document.getElementById("cribResultStatus").textContent = "Your score is saved to your account. Your design remains available to download on this device.";
     resultDialog.showModal();
   }
   async function loadCribStatus() {
@@ -237,8 +237,7 @@
         integrationStatus.textContent = `${savedLocation} Supabase project: ${data.database_project || "configured for this site"}.`;
         if (data.submission) {
           lastSubmission = data.submission;
-          shareButton.hidden = false; whatsappButton.hidden = false;
-          whatsappButton.href = `https://wa.me/?text=${encodeURIComponent(`My Christmas Crib design ✨ ${lastSubmission.drive_url}`)}`;
+          shareButton.hidden = true; whatsappButton.hidden = true;
           document.getElementById("reviewCribResult").hidden = false;
         }
       } else if (data.in_progress) {
@@ -249,7 +248,7 @@
       } else {
         submissionLocked = false;
         saveButton.disabled = false;
-        saveButton.textContent = "Save design & reveal score";
+        saveButton.textContent = "Submit design & reveal score";
         integrationStatus.textContent = `No Crib submission was found for this account in Supabase project ${data.database_project || "configured for this site"}. You can save your design.`;
       }
     } catch (error) {
@@ -567,8 +566,7 @@
           if (data.submission) {
             lastSubmission = data.submission;
             document.getElementById("reviewCribResult").hidden = false;
-            shareButton.hidden = false; whatsappButton.hidden = false;
-            if (lastSubmission.drive_url) whatsappButton.href = `https://wa.me/?text=${encodeURIComponent(`My Christmas Crib design ✨ ${lastSubmission.drive_url}`)}`;
+            shareButton.hidden = true; whatsappButton.hidden = true;
           }
         }
         throw new Error(data.message || "The design could not be saved.");
@@ -577,7 +575,6 @@
       submissionLocked = true;
       shareButton.hidden = false;
       whatsappButton.hidden = false;
-      whatsappButton.href = `https://wa.me/?text=${encodeURIComponent(`My Christmas Crib design ✨ ${lastSubmission.drive_url}`)}`;
       saveButton.textContent = "Design submitted";
       saveButton.disabled = true;
       document.getElementById("reviewCribResult").hidden = false;
@@ -591,7 +588,7 @@
       downloadButton.disabled = false;
       if (!lastSubmission && !submissionLocked) {
         saveButton.disabled = false;
-        saveButton.textContent = "Save design & reveal score";
+        saveButton.textContent = "Submit design & reveal score";
       }
     }
   });
@@ -600,20 +597,7 @@
   document.getElementById("closeCribResult").addEventListener("click", () => resultDialog.close());
   resultDialog.addEventListener("click", event => { if (event.target === resultDialog) resultDialog.close(); });
 
-  shareButton.addEventListener("click", async () => {
-    if (!lastSubmission?.drive_url) return;
-    const shareData = { title: "My SATHRYX Christmas Crib", text: "Visit my Christmas Crib ✨", url: lastSubmission.drive_url };
-    if (navigator.share) {
-      try { await navigator.share(shareData); return; }
-      catch (error) { if (error.name === "AbortError") return; }
-    }
-    try {
-      await navigator.clipboard.writeText(lastSubmission.drive_url);
-      integrationStatus.textContent = "Share link copied. Paste it into Instagram, WhatsApp, or another app.";
-    } catch {
-      window.prompt("Copy your Christmas Crib link:", lastSubmission.drive_url);
-    }
-  });
+  shareButton.addEventListener("click", () => { showNotice("Your design is not uploaded or shared. Use Download design to save it on your device."); });
 
   loadCribStatus();
   document.getElementById("clearCrib").addEventListener("click", () => {
