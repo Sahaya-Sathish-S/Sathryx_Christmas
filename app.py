@@ -283,10 +283,11 @@ def upload_crib_image(image_bytes, display_name):
 
 
 def evaluate_crib_image(image_bytes):
+    """Score a Crib image with bounded retries and model fallback for transient Gemini errors."""
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("Gemini scoring is not configured yet. Add GEMINI_API_KEY to .env.")
-    model = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash")
+    model = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash").strip()
     fallback_model = os.environ.get("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
     rubric = """Evaluate this Christmas Nativity crib scene fairly on five criteria scored 0-20 each: originality (distinctive arrangement and ideas); Nativity knowledge (visible figures and symbols thoughtfully reflect the Christmas story); devotional theme (reverence and care, without judging anyone's faith); visual composition (balance, readable placement, color and background use); craft and detail (care, effort and effective use of scene elements). Calibrate scores carefully: incomplete or very basic scenes may score below 75; a complete, readable, thoughtfully arranged scene should generally fall around 75-84; strong, polished work around 85-94; reserve 95-99 for genuinely exceptional originality, composition, detail and theme across nearly every criterion. Give 100 only for extraordinary work with no meaningful weakness. Do not inflate scores merely because all assets are present. Judge only visible design choices, do not infer the maker's beliefs, and do not penalize simple styles or particular denominations. Give warm, specific, constructive feedback that helps the creator improve. Return JSON with integer keys originality, nativity_knowledge, devotional_theme, visual_composition, craft_and_detail; feedback string; strengths array of up to 3 short observations; improvements array of up to 3 specific actionable suggestions."""
     payload = json.dumps({
@@ -296,39 +297,75 @@ def evaluate_crib_image(image_bytes):
         ]}],
         "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"},
     }).encode("utf-8")
-    models = [model]
-    if fallback_model and fallback_model != model:
-        models.append(fallback_model)
+
+    models = []
+    for candidate in (model, fallback_model):
+        if candidate and candidate not in models:
+            models.append(candidate)
+    transient_statuses = {429, 500, 502, 503, 504}
     response = None
+    last_message = "Gemini could not score this image with the available models. Please try again later."
+
     for model_index, candidate_model in enumerate(models):
-        req = Request(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{quote(candidate_model)}:generateContent",
-            data=payload,
-            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-            method="POST",
-        )
-        try:
-            with urlopen(req, timeout=60) as result:
-                response = json.loads(result.read().decode("utf-8"))
-            break
-        except HTTPError as error:
+        for attempt in range(3):
+            req = Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{quote(candidate_model)}:generateContent",
+                data=payload,
+                headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+                method="POST",
+            )
             try:
-                detail = json.loads(error.read().decode("utf-8"))
-                message = detail.get("error", {}).get("message") or "Gemini evaluation failed."
-            except (ValueError, UnicodeDecodeError, AttributeError):
-                message = "Gemini evaluation failed."
-            if error.code == 503 and model_index + 1 < len(models):
-                app.logger.warning("Gemini model %s is overloaded; retrying Crib scoring with %s", candidate_model, models[model_index + 1])
-                time.sleep(1)
-                continue
-            raise RuntimeError(message) from error
-        except URLError as error:
-            raise RuntimeError("Could not reach Gemini. Check your network connection.") from error
-        except TimeoutError as error:
-            raise RuntimeError("Gemini took too long to score this image. Your Crib was not submitted; please try again in a moment.") from error
+                with urlopen(req, timeout=60) as result:
+                    response = json.loads(result.read().decode("utf-8"))
+                break
+            except HTTPError as error:
+                try:
+                    detail = json.loads(error.read().decode("utf-8"))
+                    message = detail.get("error", {}).get("message") or "Gemini evaluation failed."
+                except (ValueError, UnicodeDecodeError, AttributeError):
+                    message = "Gemini evaluation failed."
+                last_message = message
+                if error.code not in transient_statuses:
+                    raise RuntimeError(message) from error
+                if attempt < 2:
+                    # Retry-After is advisory; cap it to avoid tying up a web worker.
+                    try:
+                        wait_seconds = min(8.0, max(1.0, float(error.headers.get("Retry-After", 2 ** attempt))))
+                    except (TypeError, ValueError):
+                        wait_seconds = float(2 ** attempt)
+                    app.logger.warning(
+                        "Gemini model %s returned HTTP %s; retry %s/2 in %.1fs",
+                        candidate_model, error.code, attempt + 1, wait_seconds,
+                    )
+                    time.sleep(wait_seconds)
+                    continue
+                if model_index + 1 < len(models):
+                    app.logger.warning(
+                        "Gemini model %s remained unavailable after retries; falling back to %s",
+                        candidate_model, models[model_index + 1],
+                    )
+                break
+            except URLError as error:
+                if attempt < 2:
+                    wait_seconds = float(2 ** attempt)
+                    app.logger.warning("Network error contacting Gemini; retry %s/2 in %.1fs", attempt + 1, wait_seconds)
+                    time.sleep(wait_seconds)
+                    continue
+                raise RuntimeError("Could not reach Gemini after several attempts. Check your network connection.") from error
+            except TimeoutError as error:
+                if attempt < 2:
+                    time.sleep(float(2 ** attempt))
+                    continue
+                raise RuntimeError("Gemini timed out after several attempts. Please try saving again shortly.") from error
+        if response is not None:
+            break
+
     if response is None:
-        raise RuntimeError("Gemini could not score this image with the available models. Please try again later.")
-    parts = response.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        app.logger.error("Gemini scoring unavailable after all configured model attempts: %s", last_message)
+        raise RuntimeError("Gemini scoring is temporarily unavailable after retries. Your Crib was not submitted; please try again shortly.")
+
+    candidates = response.get("candidates") or []
+    parts = (candidates[0].get("content") or {}).get("parts", []) if candidates else []
     text = "".join(part.get("text", "") for part in parts)
     try:
         parsed = json.loads(text)
@@ -343,8 +380,8 @@ def evaluate_crib_image(image_bytes):
         raise RuntimeError("Gemini returned an incomplete score. Please try saving again.") from error
     scores["total"] = sum(scores.values())
     scores["feedback"] = str(parsed.get("feedback", ""))[:600]
-    scores["strengths"] = [str(value)[:180] for value in parsed.get("strengths", [])[:4] if isinstance(value, str)] if isinstance(parsed.get("strengths"), list) else []
-    scores["improvements"] = [str(value)[:180] for value in parsed.get("improvements", [])[:4] if isinstance(value, str)] if isinstance(parsed.get("improvements"), list) else []
+    scores["strengths"] = [str(value)[:180] for value in parsed.get("strengths", [])[:3] if isinstance(value, str)] if isinstance(parsed.get("strengths"), list) else []
+    scores["improvements"] = [str(value)[:180] for value in parsed.get("improvements", [])[:3] if isinstance(value, str)] if isinstance(parsed.get("improvements"), list) else []
     return scores
 
 
