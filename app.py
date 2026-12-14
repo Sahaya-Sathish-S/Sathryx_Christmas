@@ -852,7 +852,7 @@ def save_crib_submission():
         image_bytes = base64.b64decode(data_url[len(prefix):], validate=True)
     except (binascii.Error, ValueError):
         return jsonify({"ok": False, "message": "The scene image data is invalid. Please try again."}), 400
-    if not image_bytes.startswith(b"\\xff\\xd8") or len(image_bytes) > 4 * 1024 * 1024:
+    if not image_bytes.startswith(b"\xff\xd8") or len(image_bytes) > 4 * 1024 * 1024:
         return jsonify({"ok": False, "message": "The exported image is too large or is not a JPEG."}), 413
     try:
         existing = reconcile_deleted_crib(session["user_id"])

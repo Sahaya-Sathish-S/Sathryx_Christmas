@@ -544,7 +544,7 @@
       const response = await fetch("/api/crib/save", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
-        body: JSON.stringify({ image_data: imageData }),
+        body: JSON.stringify({ image: imageData }),
       });
       const responseText = await response.text();
       let data;
