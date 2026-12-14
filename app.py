@@ -168,6 +168,7 @@ def notify_completed_competition(user_id, display_name):
 
 
 def google_json_request(url, method="GET", data=None, access_token=None, content_type="application/json"):
+    """Call Google APIs and preserve useful, non-secret error details for server logs."""
     headers = {"Accept": "application/json"}
     if data is not None:
         headers["Content-Type"] = content_type
@@ -179,18 +180,47 @@ def google_json_request(url, method="GET", data=None, access_token=None, content
             payload = response.read()
             return json.loads(payload.decode("utf-8")) if payload else {}
     except HTTPError as error:
+        raw_body = error.read()
+        detail = {}
         try:
-            detail = json.loads(error.read().decode("utf-8"))
-            message = detail.get("error", {}).get("message") or detail.get("error_description") or "Google API request failed."
-        except (ValueError, UnicodeDecodeError, AttributeError):
-            message = "Google API request failed."
-        raise RuntimeError(message) from error
+            detail = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+        except (ValueError, UnicodeDecodeError):
+            detail = {}
+
+        # OAuth token errors use error="invalid_grant" (a string), while
+        # Drive API errors usually use error={code, message, errors:[...] }.
+        error_value = detail.get("error") if isinstance(detail, dict) else None
+        if isinstance(error_value, dict):
+            reason = error_value.get("status") or "google_api_error"
+            error_items = error_value.get("errors") or []
+            if isinstance(error_items, list) and error_items and isinstance(error_items[0], dict):
+                reason = error_items[0].get("reason") or reason
+            message = error_value.get("message") or detail.get("error_description") or "Google API request failed."
+            code = error_value.get("code") or error.code
+        elif isinstance(error_value, str):
+            reason = error_value
+            message = detail.get("error_description") or error_value
+            code = error.code
+        else:
+            reason = "unknown_google_error"
+            message = detail.get("error_description") or detail.get("message") or "Google API request failed."
+            code = error.code
+
+        # Log endpoint path and structured reason only; never log query tokens,
+        # request bodies, Authorization headers, client secrets, or refresh tokens.
+        try:
+            endpoint = urlsplit(url).path
+        except Exception:
+            endpoint = "Google endpoint"
+        app.logger.error("Google request failed: HTTP %s endpoint=%s reason=%s message=%s", code, endpoint, reason, message)
+        raise RuntimeError(f"Google request failed (HTTP {code}, {reason}): {message}") from error
     except URLError as error:
-        raise RuntimeError("Could not reach Google. Check your network connection.") from error
+        app.logger.exception("Network error contacting Google")
+        raise RuntimeError("Could not reach Google. Check the Vercel function network and try again.") from error
 
 
 def google_drive_oauth_configured():
-    return bool(os.environ.get("GOOGLE_DRIVE_CLIENT_ID") and os.environ.get("GOOGLE_DRIVE_CLIENT_SECRET"))
+    return bool(os.environ.get("GOOGLE_DRIVE_CLIENT_ID", "").strip() and os.environ.get("GOOGLE_DRIVE_CLIENT_SECRET", "").strip())
 
 
 def save_drive_tokens(tokens):
@@ -203,18 +233,27 @@ def save_drive_tokens(tokens):
 
 
 def get_google_drive_token():
-    tokens = {}
-    if DRIVE_TOKEN_PATH.is_file():
-        try:
-            tokens = json.loads(DRIVE_TOKEN_PATH.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as error:
-            raise RuntimeError("The saved Google Drive connection is unreadable.") from error
-    if not tokens and os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN"):
-        tokens = {"refresh_token": os.environ["GOOGLE_DRIVE_REFRESH_TOKEN"], "scope": DRIVE_FILE_SCOPE,
-                  "email": os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com")}
+    # On Vercel, environment variables are the authoritative durable secret.
+    # Always prefer them over a possibly stale file bundled with an old deploy.
+    env_refresh_token = os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN", "").strip()
+    if env_refresh_token:
+        tokens = {
+            "refresh_token": env_refresh_token,
+            "scope": DRIVE_FILE_SCOPE,
+            "email": os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com").strip(),
+        }
+    else:
+        tokens = {}
+        if DRIVE_TOKEN_PATH.is_file():
+            try:
+                tokens = json.loads(DRIVE_TOKEN_PATH.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as error:
+                raise RuntimeError("The saved Google Drive connection is unreadable. Configure GOOGLE_DRIVE_REFRESH_TOKEN in Vercel.") from error
     if not tokens:
-        raise RuntimeError("Google Drive storage is not configured. Set GOOGLE_DRIVE_REFRESH_TOKEN on the server.")
-    if tokens.get("email", "").lower() != os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com").lower():
+        raise RuntimeError("Google Drive storage is not configured. Add GOOGLE_DRIVE_REFRESH_TOKEN to Vercel Environment Variables.")
+    if not os.environ.get("GOOGLE_DRIVE_CLIENT_ID") or not os.environ.get("GOOGLE_DRIVE_CLIENT_SECRET"):
+        raise RuntimeError("Google Drive OAuth is incomplete. Add GOOGLE_DRIVE_CLIENT_ID and GOOGLE_DRIVE_CLIENT_SECRET to Vercel.")
+    if tokens.get("email", "").strip().lower() != os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com").strip().lower():
         raise RuntimeError("The configured Google account does not match GOOGLE_DRIVE_OWNER_EMAIL.")
     if DRIVE_FILE_SCOPE not in tokens.get("scope", "").split():
         raise RuntimeError("Google Drive credentials need the drive.file scope. Re-authorize the server account with Drive file access.")
@@ -232,11 +271,14 @@ def get_google_drive_token():
             "grant_type": "refresh_token",
         }).encode("utf-8"), content_type="application/x-www-form-urlencoded",
     )
+    access_token = response.get("access_token")
+    if not access_token:
+        raise RuntimeError("Google OAuth did not return an access token. Check the refresh token and OAuth client ID/secret in Vercel.")
     tokens.update(response)
     tokens["refresh_token"] = refresh_token
     tokens["expires_at"] = time.time() + int(response.get("expires_in", 3600))
     save_drive_tokens(tokens)
-    return tokens["access_token"]
+    return access_token
 
 
 def drive_api_request(path, method="GET", data=None, content_type="application/json", query="", upload=False):
@@ -961,27 +1003,47 @@ def google_drive_callback():
 def google_drive_status():
     if "user_id" not in session:
         return jsonify({"ok": False, "message": "Please log in first."}), 401
-    email = ""
-    scopes = ""
-    if DRIVE_TOKEN_PATH.is_file():
-        try:
-            token_data = json.loads(DRIVE_TOKEN_PATH.read_text(encoding="utf-8"))
-            email = token_data.get("email", "")
-            scopes = token_data.get("scope", "")
-        except (OSError, ValueError):
-            pass
-    owner = os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com").lower()
-    if not email and os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN"):
+    owner = os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com").strip().lower()
+    if os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN", "").strip():
         email = owner
         scopes = DRIVE_FILE_SCOPE
+        credential_source = "vercel_environment"
+    else:
+        email = ""
+        scopes = ""
+        credential_source = "local_token_file"
+        if DRIVE_TOKEN_PATH.is_file():
+            try:
+                token_data = json.loads(DRIVE_TOKEN_PATH.read_text(encoding="utf-8"))
+                email = token_data.get("email", "")
+                scopes = token_data.get("scope", "")
+            except (OSError, ValueError):
+                pass
     return jsonify({
         "ok": True,
-        "configured": google_drive_oauth_configured(),
-        "connected": bool(email and email.lower() == owner and DRIVE_FILE_SCOPE in scopes.split()),
-        "needs_reconnect": bool(email and email.lower() == owner and DRIVE_FILE_SCOPE not in scopes.split()),
+        "configured": google_drive_oauth_configured() and bool(os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN", "").strip() or email),
+        "connected": bool(email and email.strip().lower() == owner and DRIVE_FILE_SCOPE in scopes.split()),
+        "needs_reconnect": bool(email and email.strip().lower() == owner and DRIVE_FILE_SCOPE not in scopes.split()),
         "account": email,
         "owner": owner,
+        "credential_source": credential_source,
     })
+
+
+@app.get("/api/drive/health")
+def google_drive_health():
+    """Owner-only live check for OAuth refresh and Drive API access on Vercel."""
+    if "user_id" not in session:
+        return jsonify({"ok": False, "message": "Please log in first."}), 401
+    owner = os.environ.get("GOOGLE_DRIVE_OWNER_EMAIL", "sathryx@gmail.com").strip().lower()
+    if session.get("email", "").strip().lower() != owner:
+        return jsonify({"ok": False, "message": "This diagnostic is available only to the configured Drive owner."}), 403
+    try:
+        drive_api_request("files", query="pageSize=1&fields=files(id,name)")
+        return jsonify({"ok": True, "message": "Google OAuth refresh and Google Drive API access are working.", "credential_source": "vercel_environment" if os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN", "").strip() else "local_token_file"})
+    except RuntimeError as error:
+        app.logger.warning("Owner-triggered Google Drive health check failed: %s", error)
+        return jsonify({"ok": False, "message": str(error)}), 503
 
 
 @app.post("/api/crib/save")
