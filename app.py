@@ -500,6 +500,16 @@ def home():
     return render_template("index.html")
 
 
+@app.get("/privacy")
+def privacy_policy():
+    return render_template("privacy.html")
+
+
+@app.get("/terms")
+def terms_and_policies():
+    return render_template("terms.html")
+
+
 @app.get("/dashboard")
 def dashboard():
     if "user_id" not in session:

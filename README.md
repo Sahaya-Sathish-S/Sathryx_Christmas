@@ -143,3 +143,8 @@ Vercel uses ephemeral function storage. This app now prioritizes `GOOGLE_DRIVE_R
 ## Intro behavior
 
 The two supplied videos are alternate aspect-ratio versions of the same Nativity scene: landscape for desktop and portrait for mobile. Both are silent.
+
+
+## Public legal pages
+
+The website includes public pages at `/privacy` and `/terms`. Before publishing the OAuth consent screen, review the Privacy Policy against the exact data practices and providers enabled in your deployment. The policy currently describes Supabase Auth and application records, Google Drive link-accessible Crib images, Gemini image evaluation, session cookies, leaderboard visibility, wishes, and the support contact. If your deployment changes any of these practices, update the policy before continuing to collect information.

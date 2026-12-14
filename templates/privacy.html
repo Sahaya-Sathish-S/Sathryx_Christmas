@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102c63">
+  <meta name="description" content="Privacy Policy for the SATHRYX Christmas 2026 experience.">
+  <title>Privacy Policy | SATHRYX Christmas</title>
+  <link rel="icon" type="image/webp" href="{{ url_for('static', filename='images/sathryx-logo.webp') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    .legal-page{min-height:100vh;padding:28px 18px 60px;background:linear-gradient(145deg,#f4f8ff,#fff6f8 55%,#fff9e9);color:#263451;font-family:'DM Sans',sans-serif}
+    .legal-shell{width:min(920px,100%);margin:auto}.legal-top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 auto 28px}
+    .legal-brand{display:flex;align-items:center;gap:10px;color:#243b69;text-decoration:none;font-weight:800;letter-spacing:.1em}.legal-brand img{width:42px;height:42px;object-fit:contain}
+    .legal-back{color:#425b91;text-decoration:none;font-weight:700;font-size:13px}.legal-card{padding:clamp(24px,5vw,52px);border:1px solid rgba(111,139,194,.2);border-radius:28px;background:rgba(255,255,255,.88);box-shadow:0 22px 70px rgba(47,72,124,.1)}
+    .legal-kicker{color:#b47a39;font-size:11px;font-weight:800;letter-spacing:.18em}.legal-card h1{margin:9px 0 10px;color:#233a68;font:700 clamp(34px,6vw,52px)/1.08 'Playfair Display',serif}.legal-updated{color:#78839b;font-size:12px;margin-bottom:28px}
+    .legal-card h2{margin:28px 0 9px;color:#294578;font-size:18px}.legal-card p,.legal-card li{font-size:14px;line-height:1.8;color:#526079}.legal-card ul{padding-left:22px}.legal-card a{color:#8a4e9c;overflow-wrap:anywhere}.legal-note{padding:14px 16px;border-left:3px solid #e6b65e;background:#fff8e8;border-radius:10px;color:#655638;font-size:13px;line-height:1.7}
+    .legal-footer{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin:24px 0 0;font-size:12px}.legal-footer a{color:#53668c;text-decoration:none;font-weight:700}
+    @media(max-width:600px){.legal-page{padding:18px 12px 40px}.legal-card{border-radius:20px}.legal-top{margin-bottom:18px}}
+  </style>
+</head>
+<body class="legal-page">
+  <div class="legal-shell">
+    <header class="legal-top"><a class="legal-brand" href="/"><img src="{{ url_for('static', filename='images/sathryx-logo.webp') }}" alt=""><span>SATHRYX CHRISTMAS</span></a><a class="legal-back" href="/">← Back to home</a></header>
+    <main class="legal-card">
+      <p class="legal-kicker">YOUR INFORMATION MATTERS</p><h1>Privacy Policy</h1>
+      <p class="legal-updated">Last updated: 14 December 2026</p>
+      <p>This Privacy Policy explains how SATHRYX (“we”, “us” or “our”) handles information when you use the SATHRYX Christmas 2026 website and its activities, including the Christmas Crib creator, Wonder Quiz, leaderboard, rewards and Christmas wishes.</p>
+      <div class="legal-note">Please do not submit passwords, financial details, government identification numbers, private contact details or other sensitive personal information in public activities or uploaded images.</div>
+      <h2>1. Information we collect</h2>
+      <ul>
+        <li><strong>Account information:</strong> name/display name and email address used to create and manage your account. Authentication is handled by Supabase Auth; passwords are handled by that service and are not stored in our public profile table.</li>
+        <li><strong>Profile and session information:</strong> account ID, display name and a signed session cookie used to keep you signed in.</li>
+        <li><strong>Crib submissions:</strong> the image you choose to submit, its evaluation scores and feedback, and the related submission record.</li>
+        <li><strong>Quiz and competition information:</strong> selected answers, correctness, score, language, start/completion times, focus-warning count and attempt status.</li>
+        <li><strong>Christmas wishes:</strong> the wish text you submit and the account name associated with it.</li>
+        <li><strong>Technical information:</strong> information included in routine server and error logs to operate, protect and troubleshoot the service.</li>
+      </ul>
+      <h2>2. How we use information</h2>
+      <p>We use this information to create and authenticate accounts, operate the Christmas activities, evaluate submitted Crib images, calculate scores, maintain the leaderboard, provide rewards, respond to support requests, prevent duplicate or invalid submissions, and maintain the security and reliability of the website.</p>
+      <h2>3. Services that process information</h2>
+      <ul>
+        <li><strong>Supabase:</strong> provides account authentication and stores application records such as profiles, quiz attempts, Crib results, leaderboard information and wishes.</li>
+        <li><strong>Google Drive:</strong> stores Crib images submitted for evaluation. The current application makes uploaded image files accessible to people who have the file link (“Anyone with the link – Viewer”) so that sharing and review links can work. Do not upload an image unless you are comfortable with this link-based access.</li>
+        <li><strong>Google Gemini:</strong> receives the submitted Crib image for AI-assisted scoring and feedback.</li>
+        <li><strong>Email service provider:</strong> may be used to send event-completion notifications to the event organiser. Email credentials are kept on the server.</li>
+      </ul>
+      <p>These providers process information under their own terms and privacy policies. Their availability and handling are also subject to their respective policies.</p>
+      <h2>4. Public visibility and sharing</h2>
+      <p>Leaderboard names and scores may be displayed to other visitors. Crib image links may be shared by participants and may be accessible to anyone who obtains the link. Christmas wishes are stored with the associated account name; do not assume a submitted wish is a private message. Avoid including personal or confidential details in any submission.</p>
+      <h2>5. Cookies and sign-in sessions</h2>
+      <p>The website uses a signed session cookie to maintain your login state and support essential site functions. The application configures this cookie as HTTP-only and uses SameSite protection; secure-cookie behavior depends on the deployment configuration. Clearing cookies may sign you out.</p>
+      <h2>6. Data retention and deletion requests</h2>
+      <p>We retain information for as long as reasonably necessary to operate the event, maintain results and records, address disputes or support requests, and meet applicable obligations. To ask a question, request access to or correction of your information, or request deletion, contact <a href="mailto:sathryx@gmail.com">sathryx@gmail.com</a> from the email address associated with your account. We may need to verify your request. Some records may need to be retained where required for legitimate operational, security or legal reasons. Deleting an account record may affect participation history, scores, leaderboard entries and rewards.</p>
+      <h2>7. Children and permission</h2>
+      <p>If you are under 18, please use the website with the knowledge and permission of a parent or legal guardian. Do not upload another person's image or personal information without their permission.</p>
+      <h2>8. Security</h2>
+      <p>We use server-side credentials and reasonable technical measures intended to protect information. No internet service or method of storage is completely secure, and we cannot promise absolute security.</p>
+      <h2>9. Changes to this policy</h2>
+      <p>We may update this policy when the website or its data practices change. The latest version and its update date will be published on this page.</p>
+      <h2>10. Contact</h2>
+      <p>For privacy questions or requests, contact the SATHRYX team at <a href="mailto:sathryx@gmail.com">sathryx@gmail.com</a>.</p>
+    </main>
+    <footer class="legal-footer"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms &amp; Policies</a><a href="https://sathryx.vercel.app" target="_blank" rel="noopener noreferrer">SATHRYX official website ↗</a></footer>
+  </div>
+</body>
+</html>
